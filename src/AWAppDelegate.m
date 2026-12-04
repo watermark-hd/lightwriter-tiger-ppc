@@ -140,6 +140,10 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     // 画面いっぱいに本文だけを出す（⌘⌃F。Esc でも戻る）
     item = AWAddItem(viewMenu, "集中モード", @selector(toggleFocusMode:), @"f");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSControlKeyMask)];
+    // 原稿を文庫本のような縦書きのページにして読む（⌘⌃T。Esc でも戻る）
+    // ⌘⌥T は Tiger が「編集 ＞ 特殊文字…」に使うので避ける
+    item = AWAddItem(viewMenu, "縦書きで読む", @selector(toggleVerticalReading:), @"t");
+    [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSControlKeyMask)];
 
     // ---- 書式 ----（tag が見出しの階層。0 は見出しをやめる。処理は AWWindowController の setHeadingLevel:）
     NSMenu *formatMenu = AWAddSubmenu(mainMenu, AWStr("書式"));

@@ -15,6 +15,7 @@
 #import "AWGenkoView.h"
 #import "AWFocusWindow.h"
 #import "AWTextView.h"
+#import "AWVerticalView.h"
 
 // 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
 #define AW_OUTLINE_DELAY   0.5
@@ -99,6 +100,9 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)exitFocusMode;
 - (void)applyFocusLayout;
 - (void)sheetWillBegin:(NSNotification *)notification;
+- (unsigned int)firstVisibleCharacter;
+- (void)scrollCharacterToTop:(unsigned int)location;
+- (void)exitVerticalReading;
 @end
 
 @implementation AWWindowController
@@ -163,6 +167,7 @@ static NSString *AWFormatNumber(unsigned int n)
     [outlinePane release];
     [cardPane release];
     [textPane release];
+    [readingView release];
     [regularFont release];
     [boldFont release];
     [pageTable release];
@@ -398,7 +403,9 @@ static NSString *AWFormatNumber(unsigned int n)
     if (showCards) {
         [wanted addObject:cardPane];
     }
-    [wanted addObject:textPane];
+    // 縦書きで読んでいる間は、本文欄の場所に縦書きの画面を入れる（本文欄は retain してあるので外しても消えない）
+    NSView *mainPane = (readingView != nil) ? (NSView *)readingView : textPane;
+    [wanted addObject:mainPane];
 
     // 並びが変わったときだけ、欄を外して付け直す
     if (![[splitView subviews] isEqualToArray:wanted]) {
@@ -413,7 +420,7 @@ static NSString *AWFormatNumber(unsigned int n)
         }
         // 外したときに入力先が外れたら、本文欄に戻す
         if ([first isKindOfClass:[NSView class]] && [(NSView *)first window] == nil) {
-            [[self window] makeFirstResponder:textView];
+            [[self window] makeFirstResponder:(readingView != nil) ? (NSView *)readingView : textView];
         }
     }
 
@@ -435,7 +442,7 @@ static NSString *AWFormatNumber(unsigned int n)
         [cardPane setFrame:NSMakeRect(x, 0, w, bounds.size.height)];
         x += w + divider;
     }
-    [textPane setFrame:NSMakeRect(x, 0, MAX(0, bounds.size.width - x), bounds.size.height)];
+    [mainPane setFrame:NSMakeRect(x, 0, MAX(0, bounds.size.width - x), bounds.size.height)];
 
     [splitView setNeedsDisplay:YES];
 
@@ -456,18 +463,73 @@ static NSString *AWFormatNumber(unsigned int n)
     [ud setFloat:cardWidth forKey:AW_KEY_CARD_WIDTH];
 }
 
+// 欄を出し入れすると本文の幅が変わって行の折り返しが変わるので、
+// 全部見えている最初の行が、切り替えたあともいちばん上に来るようにする（読んでいる場所がずれないように）
 - (IBAction)toggleOutlinePane:(id)sender
 {
+    unsigned int top = [self firstVisibleCharacter];
     outlineVisible = !outlineVisible;
     [self layoutPanes];
+    [self scrollCharacterToTop:top];
     [self saveLayoutDefaults];
 }
 
 - (IBAction)toggleCardPane:(id)sender
 {
+    unsigned int top = [self firstVisibleCharacter];
     cardVisible = !cardVisible;
     [self layoutPanes];
+    [self scrollCharacterToTop:top];
     [self saveLayoutDefaults];
+}
+
+// 本文で、全部見えている最初の行の頭の字の位置
+- (unsigned int)firstVisibleCharacter
+{
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    NSRect visible = [textView visibleRect];
+    NSPoint origin = [textView textContainerOrigin];
+    visible.origin.x -= origin.x;
+    visible.origin.y -= origin.y;
+    // まだ並べていない部分を、ここで並べさせない（重くしないため）
+    NSRange glyphs = [layoutManager glyphRangeForBoundingRectWithoutAdditionalLayout:visible
+                                                                     inTextContainer:[textView textContainer]];
+    if (glyphs.length == 0) {
+        return [layoutManager characterIndexForGlyphAtIndex:glyphs.location];
+    }
+    // いちばん上の行が半分隠れているときは、その次の行（全部見えている最初の行）を基準にする
+    NSRange lineGlyphs;
+    NSRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphs.location effectiveRange:&lineGlyphs];
+    unsigned int glyph;
+    if (lineRect.origin.y < visible.origin.y - 0.5 && NSMaxRange(lineGlyphs) < NSMaxRange(glyphs)) {
+        glyph = NSMaxRange(lineGlyphs);
+    } else {
+        glyph = lineGlyphs.location;
+    }
+    return [layoutManager characterIndexForGlyphAtIndex:glyph];
+}
+
+// location の字の行が、本文のいちばん上に来るようにスクロールする（カーソルは動かさない）
+- (void)scrollCharacterToTop:(unsigned int)location
+{
+    NSScrollView *scrollView = [textView enclosingScrollView];
+    NSClipView *clip = [scrollView contentView];
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    unsigned int glyphCount = [layoutManager numberOfGlyphs];
+    if (glyphCount == 0 || location == 0) {
+        [clip scrollToPoint:NSMakePoint(0, 0)];
+        [scrollView reflectScrolledClipView:clip];
+        return;
+    }
+    // glyphIndexForCharacterAtIndex: は 10.5 からなので、Tiger にもある glyphRangeForCharacterRange: を使う
+    NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(location, 0) actualCharacterRange:NULL];
+    unsigned int glyph = MIN(glyphs.location, glyphCount - 1);
+    NSRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+    float y = lineRect.origin.y + [textView textContainerOrigin].y;
+    float visibleHeight = [clip bounds].size.height;
+    float maxY = MAX(0, [textView frame].size.height - visibleHeight);
+    [clip scrollToPoint:NSMakePoint(0, MIN(maxY, MAX(0, y)))];
+    [scrollView reflectScrolledClipView:clip];
 }
 
 // メニューの文字を「表示」「隠す」に切り替える
@@ -476,7 +538,14 @@ static NSString *AWFormatNumber(unsigned int n)
     SEL action = [item action];
     if (action == @selector(toggleFocusMode:)) {
         [item setTitle:(focusWindow != nil) ? AWStr("集中モードを終える") : AWStr("集中モード")];
-        return YES;
+        return readingView == nil;   // 縦書きで読んでいる間は使わない
+    }
+    if (action == @selector(toggleVerticalReading:)) {
+        [item setTitle:(readingView != nil) ? AWStr("横書きに戻る") : AWStr("縦書きで読む")];
+        return focusWindow == nil;   // 集中モードの間は使わない
+    }
+    if (readingView != nil && (action == @selector(setHeadingLevel:) || action == @selector(insertToday:))) {
+        return NO;   // 縦書きで読んでいる間は、本文を書き換える操作はしない
     }
     if (focusWindow != nil && (action == @selector(toggleOutlinePane:) || action == @selector(toggleCardPane:)
                                || action == @selector(setGoal:))) {
@@ -618,6 +687,7 @@ static NSString *AWHeadingMark(int level)
 // カーソルのある行が空ならそこを、文字があればその行の下に新しい行を作って見出しにする
 - (void)addHeading:(id)sender
 {
+    [self exitVerticalReading];   // 本文を書き換えるので、縦書きで読んでいたら横書きに戻ってから足す
     NSString *text = [[textView textStorage] string];
     NSRange selection = [textView selectedRange];
     unsigned int lineStart, lineEnd, contentsEnd;
@@ -1011,6 +1081,7 @@ static NSString *AWHeadingMark(int level)
         return;
     }
     [self exitFocusMode];   // ウインドウを閉じて切り替えることがあるので、先に集中モードを終える
+    [self exitVerticalReading];
     AWDocument *current = (AWDocument *)[self document];
     NSString *currentPath = [[[current fileURL] path] stringByStandardizingPath];
     if ([[path stringByStandardizingPath] isEqualToString:currentPath]) {
@@ -1204,7 +1275,7 @@ static NSString *AWHeadingMark(int level)
 - (float)splitView:(NSSplitView *)sender constrainMaxCoordinate:(float)proposedMax ofSubviewAt:(int)offset
 {
     NSView *right = [[sender subviews] objectAtIndex:offset + 1];
-    float minWidth = (right == textPane) ? AW_TEXT_MIN_WIDTH : AW_PANE_MIN_WIDTH;
+    float minWidth = (right == textPane || right == readingView) ? AW_TEXT_MIN_WIDTH : AW_PANE_MIN_WIDTH;
     return NSMaxX([right frame]) - minWidth;
 }
 
@@ -1283,6 +1354,10 @@ static NSString *AWHeadingMark(int level)
     [textView setTextContainerInset:[AWDocument textInset]];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
     [textView setNeedsDisplay:YES];
+    if (readingView != nil) {
+        // 字の大きさが変わったかもしれないので、今のページの位置のまま並べ直す
+        [readingView setText:[[textView textStorage] string] location:[readingView currentLocation]];
+    }
 }
 
 // 本文が変わるたびに呼ばれる。すぐには計算せず、タイマーを仕掛け直すだけ
@@ -1304,6 +1379,10 @@ static NSString *AWHeadingMark(int level)
     [outlineTimer release];
     outlineTimer = nil;
     [self updateHeadings];
+    if (readingView != nil) {
+        // 読んでいる間に本文が変わった（メニューの「取り消す」など）。今のページの位置のまま並べ直す
+        [readingView setText:[[textView textStorage] string] location:[readingView currentLocation]];
+    }
 }
 
 // 見出しを探し直して一覧を更新し、全体の文字数も数え直す
@@ -1580,7 +1659,8 @@ static NSString *AWHeadingMark(int level)
     }
     [self jumpToRange:NSMakeRange([heading location], 0) lineAtTop:YES];
     if (focusText) {
-        [[self window] makeFirstResponder:textView];
+        // 縦書きで読んでいる間は、続けて矢印キーでめくれるように縦書きの画面へ
+        [[self window] makeFirstResponder:(readingView != nil) ? (NSView *)readingView : textView];
     }
 }
 
@@ -1596,6 +1676,10 @@ static NSString *AWHeadingMark(int level)
     unsigned int selLength = MIN(range.length, length - location);
 
     [textView setSelectedRange:NSMakeRange(location, selLength)];
+    if (readingView != nil) {
+        [readingView showPageForLocation:location];   // 縦書きで読んでいる間は、そのページへめくる
+        return;
+    }
 
     unsigned int glyphCount = [layoutManager numberOfGlyphs];
     float y = 0;
@@ -1638,7 +1722,7 @@ static NSString *AWHeadingMark(int level)
 - (void)cardController:(AWCardController *)controller jumpToRange:(NSRange)range
 {
     [self jumpToRange:range lineAtTop:NO];
-    [[self window] makeFirstResponder:textView];
+    [[self window] makeFirstResponder:(readingView != nil) ? (NSView *)readingView : textView];
 }
 
 - (void)cardControllerDidChangeCards:(AWCardController *)controller
@@ -1659,6 +1743,7 @@ static NSString *AWHeadingMark(int level)
         return;   // 集中モードのウインドウ（閉じずに隠すだけなので、ふつうは来ない）
     }
     [self exitFocusMode];
+    [self exitVerticalReading];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [outlineTimer invalidate];
@@ -1676,6 +1761,51 @@ static NSString *AWHeadingMark(int level)
         [[layoutManager textStorage] setDelegate:nil];
     }
     [[layoutManager textStorage] removeLayoutManager:layoutManager];
+}
+
+#pragma mark 縦書きで読む
+
+- (IBAction)toggleVerticalReading:(id)sender
+{
+    if (readingView != nil) {
+        [self exitVerticalReading];
+        return;
+    }
+    if (focusWindow != nil) {
+        return;
+    }
+    // カーソルのある場所のページから読み始める
+    readingView = [[AWVerticalView alloc] initWithFrame:[textPane frame]];
+    [readingView setDelegate:self];
+    [readingView setText:[[textView textStorage] string] location:[textView selectedRange].location];
+    [self layoutPanes];
+    [[self window] makeFirstResponder:readingView];
+}
+
+// 横書きに戻る。読んでいたページの頭にカーソルを置く（読み返して気になったところをすぐ直せるように）
+- (void)exitVerticalReading
+{
+    if (readingView == nil) {
+        return;
+    }
+    unsigned int location = [readingView currentLocation];
+    AWVerticalView *old = readingView;
+    readingView = nil;
+    [self layoutPanes];   // 本文欄を元の場所に戻す
+    [old setDelegate:nil];
+    [old release];
+
+    unsigned int length = [[textView textStorage] length];
+    location = MIN(location, length);
+    [textView setSelectedRange:NSMakeRange(location, 0)];
+    [self scrollCharacterToTop:location];
+    [[self window] makeFirstResponder:textView];
+}
+
+// 縦書きの画面の下に出すページ番号。下の欄と同じ数え方にそろえる（画面のページで数えると、画面の大きさで変わるため）
+- (NSString *)verticalView:(AWVerticalView *)view pageLabelForLocation:(unsigned int)location
+{
+    return [NSString stringWithFormat:AWStr("%u / %u ページ"), [self pageAtLocation:location], totalPages];
 }
 
 #pragma mark 集中モード
