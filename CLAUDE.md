@@ -306,6 +306,7 @@ PPC_edit/
     AWDocxExporter.h/.m    ← Word（.docx）書き出し（独立クラス。A4 縦書き／文庫風／A4 横書き）
     AWRtfExporter.h/.m     ← RTF 書き出し（Word 2004 など向け。体裁・フォントは AWDocxExporter と共通）
     AWGenkoView.h/.m       ← 原稿用紙（20×20・縦書き）に並べて描く／PDF に書き出す
+    AWVerticalView.h/.m    ← 「縦書きで読む」（文庫本風の縦書きページ。本文欄の場所に入れ替えて出す。⌘⌃T・Esc）
   tools/
     make_testdata.pl       ← 速度テスト用の文章を作る
     export_test.m          ← Word・RTF 書き出しを画面なしで試す（iBook で make exporttest）

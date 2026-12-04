@@ -13,6 +13,7 @@
 @class AWCardController;
 @class AWFocusWindow;
 @class AWFocusInfoView;
+@class AWVerticalView;
 
 @interface AWWindowController : NSWindowController
 {
@@ -63,6 +64,7 @@
     NSTextField *goalCountField;
     AWFocusWindow *focusWindow;        // 集中モードの、画面いっぱいのウインドウ（集中モードの間だけ）
     AWFocusInfoView *focusInfo;        // その上の帯（字数・時計・電池）
+    AWVerticalView *readingView;       // 「縦書きで読む」の画面（読んでいる間だけ。本文欄の場所に入れる）
 }
 
 - (NSTextView *)textView;
@@ -90,6 +92,9 @@
 // 「表示 ＞ 集中モード」。画面いっぱいに本文だけを出す／元に戻す（Esc でも戻る）
 - (IBAction)toggleFocusMode:(id)sender;
 - (BOOL)isInFocusMode;
+
+// 「表示 ＞ 縦書きで読む」。本文欄の場所に、文庫本のような縦書きのページを出す／横書きに戻る（Esc でも戻る）
+- (IBAction)toggleVerticalReading:(id)sender;
 
 // 「書式 ＞ 目標字数…」。この原稿の目標字数（以上／以内）を決める
 - (IBAction)setGoal:(id)sender;
