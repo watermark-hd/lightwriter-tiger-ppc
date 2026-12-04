@@ -1,7 +1,8 @@
-LightWriter 0.1
+LightWriter 0.2
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
+左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
 
 ■ 動く環境
   Mac OS X 10.4 Tiger 〜 macOS 10.14 Mojave（PowerPC G4 / G5、Intel）
@@ -16,6 +17,16 @@ LightWriter 0.1
   ・本文はふつうのテキストファイル（.txt、UTF-8）です。ほかのエディタでも開けます。
   ・行の頭に「#」「##」「###」をつけた行が見出しになります（「書式」メニューでもつけられます）。
   ・カード（付箋）は「原稿名.txt.cards」という別のファイルに保存されます。
+  ・表示は Mac の言語の設定で、日本語か英語に自動で切り替わります。
+
+■ 便利な機能
+  ・縦書きで読む（「表示」メニュー、⌘⌃T）
+    原稿を文庫本のような縦書きのページにして読めます。
+    ← か画面の左半分のクリックで次のページ、→ か右半分で前のページ、Esc で横書きに戻ります。
+  ・集中モード（「表示」メニュー、⌘⌃F）
+    本文だけを画面いっぱいに出します。Esc で戻ります。
+  ・書き出し（「ファイル」メニュー）
+    Word（.docx）・RTF・原稿用紙（PDF）に書き出せます。縦書き・ルビにも対応しています。
 
 ■ 日記
   ・「ファイル」→「日記を開く」で、日記のフォルダを選ぶと始まります。
@@ -29,15 +40,40 @@ LightWriter 0.1
 
 ----------------------------------------------------------------
 
-LightWriter 0.1
+LightWriter 0.2
+===============
+
 A lightweight long-form text editor for old and new Macs.
+Write reports, proposals, novels or a diary with an outline on the left,
+sticky-note cards in the middle, and your text on the right.
 
-Requirements: Mac OS X 10.4 Tiger to macOS 10.14 Mojave (PowerPC G4/G5, Intel).
-High Sierra / Mojave may show a "32-bit app" notice once. It does not run on Catalina or later.
+- Requirements
+  Mac OS X 10.4 Tiger to macOS 10.14 Mojave (PowerPC G4/G5, Intel).
+  High Sierra / Mojave may show a "32-bit app" notice once; it still works.
+  It does not run on macOS 10.15 Catalina or later.
 
-- Documents are plain UTF-8 .txt files. Lines starting with #, ## or ### are headings.
-- Cards (sticky notes) are saved next to the document as "name.txt.cards".
-- Diary: File > Open Diary, then choose a folder. One file per day.
-  To keep it private, put the diary folder in an encrypted disk image (Disk Utility).
+- Getting started
+  Drag LightWriter.app into your Applications folder.
+  If the Mac refuses to open it the first time, Control-click the app and choose "Open".
+  The menus are in English or Japanese, following your Mac's language setting.
+
+- How it works
+  Documents are plain UTF-8 .txt files, so any other editor can open them.
+  Lines starting with #, ## or ### are headings and appear in the outline
+  (or use the Format menu). Click a heading to jump to it.
+  Cards (sticky notes) stay visible while you write. Select some text and click
+  "Add +" to link a card to that place; click the card later to jump back.
+  Cards are saved next to the document as "name.txt.cards".
+  Your work is backed up every 3 minutes (see Preferences).
+
+- Useful features
+  Focus Mode (View menu, Cmd-Ctrl-F): only your text, full screen. Esc to return.
+  Export (File menu): Word (.docx), RTF, and Japanese genko paper (PDF).
+  Read Vertically (View menu, Cmd-Ctrl-T) and ruby (furigana) are for Japanese text.
+
+- Diary
+  File > Open Diary, then choose a folder. One file per day
+  (diary folder/2026-11/2026-11-30.txt). To keep it private, put the diary folder
+  in an encrypted disk image made with Disk Utility.
 
 Freeware. Provided as-is, with no support. Please keep backups of important writing.

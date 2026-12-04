@@ -3,10 +3,27 @@
 
 #import <Cocoa/Cocoa.h>
 
-// 日本語の文字列を作るためのマクロ。
-// gcc-4.0 では @"日本語" の書き方が安全に使えない場合があるため、
-// UTF-8 の C 文字列から NSString を作る。
-#define AWStr(s) [NSString stringWithUTF8String:(s)]
+// 画面に出す文字列を作るためのマクロ。
+// gcc-4.0 では @"日本語" の書き方が安全に使えない場合があるため、UTF-8 の C 文字列から NSString を作る。
+// Mac の言語が日本語でないときは、English.lproj の Localizable.strings（元は resources/English.strings）で
+// 英語に置き換える。表に無い文字列（フォント名・句読点の一覧など）は、そのまま日本語で返る。
+static inline NSString *AWLocalized(const char *s)
+{
+    NSString *key = [NSString stringWithUTF8String:s];
+    return [[NSBundle mainBundle] localizedStringForKey:key value:key table:nil];
+}
+#define AWStr(s) AWLocalized(s)
+
+// 日本語で表示しているか（Mac の言語の設定で決まる。日本語が無ければ英語）
+static inline BOOL AWIsJapanese(void)
+{
+    NSArray *languages = [[NSBundle mainBundle] preferredLocalizations];
+    if ([languages count] == 0) {
+        return YES;
+    }
+    NSString *first = [languages objectAtIndex:0];
+    return [first isEqualToString:@"Japanese"] || [first hasPrefix:@"ja"];
+}
 
 // 時間計測用（秒）。速度テストの NSLog で使う
 #define AWNow() ([NSDate timeIntervalSinceReferenceDate])

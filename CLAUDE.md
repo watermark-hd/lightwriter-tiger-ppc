@@ -89,6 +89,17 @@ LightWriter.app/
   （`copy:`, `paste:`, `undo:` など）に結びつけること。これを忘れると ⌘C などが効かない。
 - 日本語入力（ことえり等）は `NSTextView` に任せれば動く。自前の文字入力処理は作らない。
 
+### 表示の言語（日本語／英語の自動切り替え。2026-12-04 に作った）
+- 画面に出す文字列は必ず `AWStr("日本語")` で書く。Mac の言語が日本語でないときは、
+  `resources/English.strings`（UTF-8）の表で英語に置き換わる。**新しい文字列を足したら、この表にも英語を足すこと。**
+  表に無い文字列（フォント名・句読点の一覧など、画面の言葉でないもの）は日本語のまま返る。
+- make が表を UTF-16 に変えて `English.lproj/Localizable.strings` に入れる。`Japanese.lproj` にも中身の無い表を入れる
+  （空のフォルダだと日本語版と認められず、日本語の Mac でも英語になってしまった）。
+- Info.plist の `CFBundleDevelopmentRegion` は English（日本語・英語以外の言語の Mac では英語で出す）。
+- 英語は日本語より長いので、ラベルやボタンの幅が足りるか、英語で起動して確かめる
+  （`defaults write org.lightwriter.LightWriter AppleLanguages "(English)"` で起動し、確認後に `defaults delete` で戻す）。
+- 日本語だけの決まり（月の名前など）は `AWIsJapanese()` で分ける。
+
 ---
 
 ## 3. Tiger（10.4）の制約 ― 使ってはいけないもの
@@ -285,7 +296,7 @@ PPC_edit/
   Info.plist
   src/
     main.m
-    AWCommon.h             ← 日本語文字列のマクロ AWStr() など
+    AWCommon.h             ← 画面の文字列のマクロ AWStr()（英語の表を引く）など
     AWAppDelegate.h/.m     ← メニュー作成など
     AWPrefsController.h/.m ← 環境設定（フォント・行間）
     AWDocument.h/.m        ← 開く・保存・自動バックアップ・カードの読み書き（NSDocument）
@@ -307,6 +318,9 @@ PPC_edit/
     AWRtfExporter.h/.m     ← RTF 書き出し（Word 2004 など向け。体裁・フォントは AWDocxExporter と共通）
     AWGenkoView.h/.m       ← 原稿用紙（20×20・縦書き）に並べて描く／PDF に書き出す
     AWVerticalView.h/.m    ← 「縦書きで読む」（文庫本風の縦書きページ。本文欄の場所に入れ替えて出す。⌘⌃T・Esc）
+  resources/
+    English.strings        ← 英語の表示の表（日本語 → 英語。UTF-8 で書く）
+    LightWriter.icns       ← アイコン
   tools/
     make_testdata.pl       ← 速度テスト用の文章を作る
     export_test.m          ← Word・RTF 書き出しを画面なしで試す（iBook で make exporttest）

@@ -862,12 +862,14 @@ static NSString *AWHeadingMark(int level)
 - (void)showExportPanel
 {
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    // 初めての書き出しの体裁：日本語なら A4 縦書き、英語なら A4 横書き（全角にもしない）
+    BOOL japanese = AWIsJapanese();
     NSDictionary *initial = [NSDictionary dictionaryWithObjectsAndKeys:
-                                [NSNumber numberWithInt:0], AW_KEY_EXPORT_LAYOUT,
+                                [NSNumber numberWithInt:japanese ? 0 : 2], AW_KEY_EXPORT_LAYOUT,
                                 [NSNumber numberWithInt:0], AW_KEY_EXPORT_FONT,
                                 [NSNumber numberWithBool:YES], AW_KEY_EXPORT_HEADINGS,
                                 [NSNumber numberWithBool:NO], AW_KEY_EXPORT_BREAK,
-                                [NSNumber numberWithBool:YES], AW_KEY_EXPORT_FULLWIDTH,
+                                [NSNumber numberWithBool:japanese], AW_KEY_EXPORT_FULLWIDTH,
                                 [NSNumber numberWithBool:YES], AW_KEY_EXPORT_RUBY, nil];
     [ud registerDefaults:initial];
 
@@ -1520,13 +1522,13 @@ static NSString *AWHeadingMark(int level)
     [title setStringValue:AWStr("この原稿の目標字数")];
     [content addSubview:title];
 
-    goalCountField = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 76, 110, 22)] autorelease];
+    goalCountField = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 76, 92, 22)] autorelease];
     [goalCountField setAlignment:NSRightTextAlignment];
     int current = [store targetCount];
     [goalCountField setStringValue:(current > 0) ? [NSString stringWithFormat:@"%d", current] : @"20000"];
     [content addSubview:goalCountField];
 
-    NSTextField *unit = [[[NSTextField alloc] initWithFrame:NSMakeRect(134, 79, 20, 17)] autorelease];
+    NSTextField *unit = [[[NSTextField alloc] initWithFrame:NSMakeRect(114, 79, 42, 17)] autorelease];
     [unit setEditable:NO];
     [unit setBordered:NO];
     [unit setDrawsBackground:NO];
