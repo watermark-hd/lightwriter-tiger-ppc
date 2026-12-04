@@ -5,6 +5,14 @@ PowerPC の古い Mac でも快適に動く、長文（報告書・企画書・�
 
 ![icon](resources/icon_1024.png)
 
+**Download:** get it from the project page at [oldmac.policy-log.jp/en/apps/lightwriter](https://oldmac.policy-log.jp/en/apps/lightwriter/),
+or grab `LightWriter-<version>.zip` from [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest)
+(not the green "Code" button above, which only has the source).
+
+**ダウンロード:** 説明ページ [oldmac.policy-log.jp/ja/apps/lightwriter](https://oldmac.policy-log.jp/ja/apps/lightwriter/) から、
+または [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest) の `LightWriter-版.zip` をどうぞ
+(上の緑の「Code」ボタンはソースコードのみで、アプリは入っていません)。
+
 ## Features / 主な機能
 
 - Plain UTF-8 `.txt` documents. Lines starting with `#`, `##`, `###` are headings.
