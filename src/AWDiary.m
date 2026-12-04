@@ -129,6 +129,9 @@ static NSString *AWWeekdayName(NSCalendarDate *date)
 
 + (NSString *)shortMonthTitleOfFile:(NSString *)path
 {
+    if (!AWIsJapanese()) {
+        return [AWDateOfFile(path) descriptionWithCalendarFormat:@"%B"];   // 英語の月の名前（November など）
+    }
     return [NSString stringWithFormat:AWStr("%d月"), [AWDateOfFile(path) monthOfYear]];
 }
 

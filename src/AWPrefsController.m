@@ -120,7 +120,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [spacingPopup setToolTip:AWStr("行と行のすき間")];
 
     // 字間（字と字のすき間）。原稿用紙のマス目を出すときに、マスに余裕を持たせられる
-    [content addSubview:AWMakeLabel(NSMakeRect(210, 240, 50, 17), AWStr("字間："), NSRightTextAlignment)];
+    [content addSubview:AWMakeLabel(NSMakeRect(198, 240, 62, 17), AWStr("字間："), NSRightTextAlignment)];
     letterSpacingPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 234, 100, 26) pullsDown:NO];
     for (i = 0; i < AW_LETTER_SPACING_COUNT; i++) {
         // tag は 0.1 pt 単位（0.5 pt を整数でしまうため）
@@ -137,7 +137,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
 
     // 紙の色と余白
     [content addSubview:AWMakeLabel(NSMakeRect(15, 206, 75, 17), AWStr("紙の色："), NSRightTextAlignment)];
-    paperPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 200, 110, 26) pullsDown:NO];
+    paperPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 200, 104, 26) pullsDown:NO];
     [paperPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("白"), AWStr("生成り"), AWStr("薄緑"),
                                                              AWStr("夜（紺）"), nil]];
     [paperPopup setToolTip:AWStr("「夜（紺）」は紺の地に生成りの文字。暗い部屋で目が疲れにくい")];
@@ -145,7 +145,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [paperPopup setAction:@selector(appearanceChanged:)];
     [content addSubview:paperPopup];
     [paperPopup release];
-    [content addSubview:AWMakeLabel(NSMakeRect(210, 206, 50, 17), AWStr("余白："), NSRightTextAlignment)];
+    [content addSubview:AWMakeLabel(NSMakeRect(198, 206, 62, 17), AWStr("余白："), NSRightTextAlignment)];
     marginPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 200, 100, 26) pullsDown:NO];
     [marginPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("狭い"), AWStr("ふつう"), AWStr("広い"), nil]];
     [marginPopup setTarget:self];

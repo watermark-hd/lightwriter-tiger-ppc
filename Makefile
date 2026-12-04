@@ -25,16 +25,17 @@ APPDIR    = build/$(APP).app
 EXE       = $(APPDIR)/Contents/MacOS/$(APP)
 PLIST     = $(APPDIR)/Contents/Info.plist
 PKGINFO   = $(APPDIR)/Contents/PkgInfo
-LPROJ     = $(APPDIR)/Contents/Resources/Japanese.lproj
+LPROJ     = $(APPDIR)/Contents/Resources/Japanese.lproj/Localizable.strings
+ENSTRINGS = $(APPDIR)/Contents/Resources/English.lproj/Localizable.strings
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
-VERSION   = 0.1
+VERSION   = 0.2
 DMG       = build/LightWriter-$(VERSION).dmg
 ZIP       = build/LightWriter-$(VERSION).zip
 TESTDATA  = build/testdata.txt
 
 .PHONY: all run runtest testdata clean dist zip exporttest genkotest
 
-all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ICON)
+all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ENSTRINGS) $(ICON)
 
 # 実行ファイル（PPC 版と Intel 版をまとめた Universal Binary）
 $(EXE): $(OBJS)
@@ -55,9 +56,16 @@ $(PKGINFO):
 	@mkdir -p $(dir $@)
 	printf 'APPL????' > $@
 
-# 日本語の .lproj があると、保存ダイアログなど Cocoa 標準の表示が日本語になる
+# 日本語の .lproj があると、保存ダイアログなど Cocoa 標準の表示が日本語になる。
+# 空のフォルダだと日本語版と認められないので、中身の無い表を入れる（日本語はプログラムの文字列そのまま）
 $(LPROJ):
-	mkdir -p $@
+	@mkdir -p $(dir $@)
+	printf '/* 日本語はプログラムの文字列をそのまま使う */\n' | iconv -f UTF-8 -t UTF-16 > $@
+
+# 英語の表示（Mac の言語が日本語でないとき）。Tiger でも確実に読めるよう UTF-16 に変えて入れる
+$(ENSTRINGS): resources/English.strings
+	@mkdir -p $(dir $@)
+	iconv -f UTF-8 -t UTF-16 resources/English.strings > $@
 
 # アイコン（手元の新しい Mac で tools/make_icon.py --final → tools/make_icns.py を実行して作ったもの）
 $(ICON): resources/LightWriter.icns
@@ -103,7 +111,7 @@ dist: all
 		|| (sleep 3; hdiutil create -volname "LightWriter $(VERSION)" -srcfolder build/dist -format UDZO -ov $(DMG))
 	@echo "できました：$(DMG)"
 
-# 自分のサイトで配る zip（中身は「LightWriter-0.1」フォルダ：アプリと ReadMe.txt）。
+# 自分のサイトで配る zip（中身は「LightWriter-版番号」フォルダ：アプリと ReadMe.txt）。
 # ditto で固めると、アプリの中の情報（実行できる印など）を失わずに zip にできる
 zip: all
 	rm -rf build/zip $(ZIP)

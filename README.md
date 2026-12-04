@@ -16,6 +16,9 @@ PowerPC の古い Mac でも快適に動く、長文（報告書・企画書・�
 - Export: Word (.docx, vertical writing), RTF (for Word 2004), 400-character manuscript-paper PDF,
   with Aozora-style ruby (`漢字《かんじ》`). 縦書きの Word・RTF・原稿用紙 PDF に書き出し（ルビ対応）。
 - Automatic backups (every 3 minutes, 5 generations). 3 分ごとの自動バックアップ。
+- Read Vertically: the whole manuscript as paperback-style vertical pages. 縦書きで読む（文庫本風）。
+- English and Japanese menus, chosen automatically from the Mac's language setting.
+  表示は Mac の言語の設定で日本語／英語に自動で切り替わります。
 
 ## Requirements / 動作環境
 
@@ -30,7 +33,7 @@ the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make dist   # build/LightWriter-0.1.dmg
+make dist   # build/LightWriter-0.2.dmg
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).
