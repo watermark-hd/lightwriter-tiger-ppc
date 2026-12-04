@@ -96,7 +96,8 @@ dist: all
 	rm -rf build/dist $(DMG)
 	mkdir -p build/dist
 	cp -R $(APPDIR) build/dist/
-	cp docs/ReadMe.txt build/dist/
+	# ReadMe.txt の頭に UTF-8 の印（BOM）を付ける。付けないと Tiger のテキストエディットで文字化けする
+	(printf '\357\273\277'; cat docs/ReadMe.txt) > build/dist/ReadMe.txt
 	# ビルドの直後は hdiutil が失敗することがあるので、だめなら 3 秒待ってもう 1 回
 	hdiutil create -volname "LightWriter $(VERSION)" -srcfolder build/dist -format UDZO -ov $(DMG) \
 		|| (sleep 3; hdiutil create -volname "LightWriter $(VERSION)" -srcfolder build/dist -format UDZO -ov $(DMG))
@@ -108,6 +109,6 @@ zip: all
 	rm -rf build/zip $(ZIP)
 	mkdir -p build/zip/LightWriter-$(VERSION)
 	cp -R $(APPDIR) build/zip/LightWriter-$(VERSION)/
-	cp docs/ReadMe.txt build/zip/LightWriter-$(VERSION)/
+	(printf '\357\273\277'; cat docs/ReadMe.txt) > build/zip/LightWriter-$(VERSION)/ReadMe.txt   # BOM つき（上と同じ理由）
 	ditto -c -k --keepParent build/zip/LightWriter-$(VERSION) $(ZIP)
 	@echo "できました：$(ZIP)"
