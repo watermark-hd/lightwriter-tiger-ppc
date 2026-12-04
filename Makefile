@@ -29,9 +29,10 @@ LPROJ     = $(APPDIR)/Contents/Resources/Japanese.lproj
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
 VERSION   = 0.1
 DMG       = build/LightWriter-$(VERSION).dmg
+ZIP       = build/LightWriter-$(VERSION).zip
 TESTDATA  = build/testdata.txt
 
-.PHONY: all run runtest testdata clean dist exporttest genkotest
+.PHONY: all run runtest testdata clean dist zip exporttest genkotest
 
 all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ICON)
 
@@ -100,3 +101,13 @@ dist: all
 	hdiutil create -volname "LightWriter $(VERSION)" -srcfolder build/dist -format UDZO -ov $(DMG) \
 		|| (sleep 3; hdiutil create -volname "LightWriter $(VERSION)" -srcfolder build/dist -format UDZO -ov $(DMG))
 	@echo "できました：$(DMG)"
+
+# 自分のサイトで配る zip（中身は「LightWriter-0.1」フォルダ：アプリと ReadMe.txt）。
+# ditto で固めると、アプリの中の情報（実行できる印など）を失わずに zip にできる
+zip: all
+	rm -rf build/zip $(ZIP)
+	mkdir -p build/zip/LightWriter-$(VERSION)
+	cp -R $(APPDIR) build/zip/LightWriter-$(VERSION)/
+	cp docs/ReadMe.txt build/zip/LightWriter-$(VERSION)/
+	ditto -c -k --keepParent build/zip/LightWriter-$(VERSION) $(ZIP)
+	@echo "できました：$(ZIP)"
