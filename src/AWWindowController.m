@@ -15,6 +15,7 @@
 #import "AWGenkoView.h"
 #import "AWFocusWindow.h"
 #import "AWTextView.h"
+#import "AWMiniMapView.h"
 
 // 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
 #define AW_OUTLINE_DELAY   0.5
@@ -53,6 +54,7 @@ typedef struct {
 #define AW_KEY_CARD_VISIBLE    @"AWCardVisible"
 #define AW_KEY_OUTLINE_WIDTH   @"AWOutlineWidth"
 #define AW_KEY_CARD_WIDTH      @"AWCardWidth"
+#define AW_KEY_MINIMAP_VISIBLE @"AWMiniMapVisible"
 
 // 数字を 3 桁ごとにカンマで区切る（例：12345 → 12,345）
 static NSString *AWFormatNumber(unsigned int n)
@@ -99,6 +101,12 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)exitFocusMode;
 - (void)applyFocusLayout;
 - (void)sheetWillBegin:(NSNotification *)notification;
+- (void)layoutTextPane;
+- (unsigned int)lineAtLocation:(unsigned int)location;
+- (void)updateMiniMapVisibleRange;
+- (void)textScrolled:(NSNotification *)notification;
+- (unsigned int)firstVisibleCharacter;
+- (void)scrollCharacterToTop:(unsigned int)location;
 @end
 
 @implementation AWWindowController
@@ -111,6 +119,7 @@ static NSString *AWFormatNumber(unsigned int n)
                                  [NSNumber numberWithBool:YES], AW_KEY_CARD_VISIBLE,
                                  [NSNumber numberWithFloat:180.0], AW_KEY_OUTLINE_WIDTH,
                                  [NSNumber numberWithFloat:240.0], AW_KEY_CARD_WIDTH,
+                                 [NSNumber numberWithBool:NO], AW_KEY_MINIMAP_VISIBLE,   // ふだんは隠す（タイトルバーの「全体」で出す）
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
 }
@@ -141,6 +150,7 @@ static NSString *AWFormatNumber(unsigned int n)
         cardVisible = [ud boolForKey:AW_KEY_CARD_VISIBLE];
         outlineWidth = [ud floatForKey:AW_KEY_OUTLINE_WIDTH];
         cardWidth = [ud floatForKey:AW_KEY_CARD_WIDTH];
+        miniMapVisible = [ud boolForKey:AW_KEY_MINIMAP_VISIBLE];
 
         [window setMinSize:NSMakeSize(500, 300)];
         [window setDelegate:self];
@@ -166,6 +176,7 @@ static NSString *AWFormatNumber(unsigned int n)
     [regularFont release];
     [boldFont release];
     [pageTable release];
+    [miniMapEntries release];
     [super dealloc];
 }
 
@@ -279,6 +290,26 @@ static NSString *AWFormatNumber(unsigned int n)
     [content addSubview:statusField];
     [statusField release];
 
+    // タイトルバーの右端に「全体」ボタン（全体の縮小図を表示／隠す）。
+    // ウインドウの枠（contentView の親）に足す。Tiger のアプリでよく使われていたやり方
+    NSView *frameView = [content superview];
+    if (frameView != nil) {
+        NSRect frameBounds = [frameView bounds];
+        miniMapButton = [[NSButton alloc] initWithFrame:NSMakeRect(frameBounds.size.width - 58, frameBounds.size.height - 19, 50, 16)];
+        [miniMapButton setBezelStyle:NSRoundedBezelStyle];
+        [[miniMapButton cell] setControlSize:NSMiniControlSize];
+        [miniMapButton setButtonType:NSPushOnPushOffButton];
+        [miniMapButton setFont:[NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:NSMiniControlSize]]];
+        [miniMapButton setTitle:AWStr("全体")];
+        [miniMapButton setTarget:self];
+        [miniMapButton setAction:@selector(toggleMiniMap:)];
+        [miniMapButton setToolTip:AWStr("全体の縮小図を表示／隠す（⌘⌥3）")];
+        [miniMapButton setAutoresizingMask:(NSViewMinXMargin | NSViewMinYMargin)];   // 右上にくっつく
+        [frameView addSubview:miniMapButton];
+        [miniMapButton release];   // ウインドウの枠が持つ
+        [miniMapButton setState:miniMapVisible ? NSOnState : NSOffState];
+    }
+
     [self layoutPanes];
     [[self window] setInitialFirstResponder:textView];
 }
@@ -376,7 +407,56 @@ static NSString *AWFormatNumber(unsigned int n)
     // Tiger では、裏で行の並べ直しが続いている間に速くスクロールすると、
     // コピーした部分と描き足した部分がずれて、文字が重なって見えることがあるため。
     [[scrollView contentView] setCopiesOnScroll:NO];
-    return scrollView;
+
+    // 入れ物：左にスクロールする本文、右に全体の縮小図
+    NSView *pane = [[[NSView alloc] initWithFrame:frame] autorelease];
+    [scrollView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+    [pane addSubview:scrollView];
+    textScroll = scrollView;
+    miniMap = [[AWMiniMapView alloc] initWithFrame:NSMakeRect(0, 0, AW_MINIMAP_WIDTH, frame.size.height)];
+    [miniMap setAutoresizingMask:(NSViewMinXMargin | NSViewHeightSizable)];
+    [miniMap setDelegate:self];
+    [miniMap setPaperColor:[AWDocument paperColor] night:[AWDocument isNightPaper]];
+    [pane addSubview:miniMap];
+    [miniMap release];   // pane が持つ
+
+    // 本文をスクロールしたら、縮小図の「見えている範囲」を動かす
+    [[scrollView contentView] setPostsBoundsChangedNotifications:YES];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(textScrolled:)
+                   name:NSViewBoundsDidChangeNotification
+                 object:[scrollView contentView]];
+    [self layoutTextPane];
+    return pane;
+}
+
+// 本文と縮小図の並べ方（縮小図を隠すときと集中モードでは、本文を幅いっぱいにする）
+- (void)layoutTextPane
+{
+    if (textPane == nil && textScroll == nil) {
+        return;
+    }
+    NSView *pane = [textScroll superview];
+    NSRect bounds = [pane bounds];
+    // 集中モードでは縮小図を出さない
+    BOOL show = miniMapVisible && focusWindow == nil;
+    float mapWidth = show ? AW_MINIMAP_WIDTH : 0;
+    [miniMap setHidden:!show];
+    [miniMap setFrame:NSMakeRect(bounds.size.width - AW_MINIMAP_WIDTH, 0, AW_MINIMAP_WIDTH, bounds.size.height)];
+    [miniMapButton setState:miniMapVisible ? NSOnState : NSOffState];   // タイトルバーのボタンのへこみをそろえる
+    [textScroll setFrame:NSMakeRect(0, 0, bounds.size.width - mapWidth, bounds.size.height)];
+    [pane setNeedsDisplay:YES];
+}
+
+- (IBAction)toggleMiniMap:(id)sender
+{
+    unsigned int top = [self firstVisibleCharacter];   // 本文の幅が変わっても、読んでいた場所がずれないように
+    miniMapVisible = !miniMapVisible;
+    [[NSUserDefaults standardUserDefaults] setBool:miniMapVisible forKey:AW_KEY_MINIMAP_VISIBLE];
+    [self layoutTextPane];
+    [self scrollCharacterToTop:top];
+    [self updateMiniMapVisibleRange];
 }
 
 #pragma mark 欄の配置
@@ -456,18 +536,70 @@ static NSString *AWFormatNumber(unsigned int n)
     [ud setFloat:cardWidth forKey:AW_KEY_CARD_WIDTH];
 }
 
+// 欄を出し入れすると本文の幅が変わって行の折り返しが変わるので、
+// いちばん上に見えていた文章が、切り替えたあともいちばん上に来るようにする
 - (IBAction)toggleOutlinePane:(id)sender
 {
+    unsigned int top = [self firstVisibleCharacter];
     outlineVisible = !outlineVisible;
     [self layoutPanes];
+    [self scrollCharacterToTop:top];
     [self saveLayoutDefaults];
 }
 
 - (IBAction)toggleCardPane:(id)sender
 {
+    unsigned int top = [self firstVisibleCharacter];
     cardVisible = !cardVisible;
     [self layoutPanes];
+    [self scrollCharacterToTop:top];
     [self saveLayoutDefaults];
+}
+
+// 本文でいちばん上に見えている字の位置
+- (unsigned int)firstVisibleCharacter
+{
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    NSRect visible = [textView visibleRect];
+    NSPoint origin = [textView textContainerOrigin];
+    visible.origin.x -= origin.x;
+    visible.origin.y -= origin.y;
+    NSRange glyphs = [layoutManager glyphRangeForBoundingRectWithoutAdditionalLayout:visible
+                                                                     inTextContainer:[textView textContainer]];
+    if (glyphs.length == 0) {
+        return [layoutManager characterIndexForGlyphAtIndex:glyphs.location];
+    }
+    // いちばん上の行が半分隠れているときは、その次の行（全部見えている最初の行）を基準にする
+    NSRange lineGlyphs;
+    NSRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphs.location effectiveRange:&lineGlyphs];
+    unsigned int glyph = glyphs.location;
+    if (lineRect.origin.y < visible.origin.y - 0.5 && NSMaxRange(lineGlyphs) < NSMaxRange(glyphs)) {
+        glyph = NSMaxRange(lineGlyphs);
+    } else {
+        glyph = lineGlyphs.location;
+    }
+    return [layoutManager characterIndexForGlyphAtIndex:glyph];
+}
+
+// location の字の行が、本文のいちばん上に来るようにスクロールする（カーソルは動かさない）
+- (void)scrollCharacterToTop:(unsigned int)location
+{
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    unsigned int glyphCount = [layoutManager numberOfGlyphs];
+    if (glyphCount == 0 || location == 0) {
+        [[textScroll contentView] scrollToPoint:NSMakePoint(0, 0)];
+        [textScroll reflectScrolledClipView:[textScroll contentView]];
+        return;
+    }
+    // glyphIndexForCharacterAtIndex: は 10.5 からなので、Tiger にもある glyphRangeForCharacterRange: を使う
+    NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(location, 0) actualCharacterRange:NULL];
+    unsigned int glyph = MIN(glyphs.location, glyphCount - 1);
+    NSRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+    float y = lineRect.origin.y + [textView textContainerOrigin].y;
+    float visibleHeight = [[textScroll contentView] bounds].size.height;
+    float maxY = MAX(0, [textView frame].size.height - visibleHeight);
+    [[textScroll contentView] scrollToPoint:NSMakePoint(0, MIN(maxY, MAX(0, y)))];
+    [textScroll reflectScrolledClipView:[textScroll contentView]];
 }
 
 // メニューの文字を「表示」「隠す」に切り替える
@@ -477,6 +609,10 @@ static NSString *AWFormatNumber(unsigned int n)
     if (action == @selector(toggleFocusMode:)) {
         [item setTitle:(focusWindow != nil) ? AWStr("集中モードを終える") : AWStr("集中モード")];
         return YES;
+    }
+    if (action == @selector(toggleMiniMap:)) {
+        [item setTitle:miniMapVisible ? AWStr("全体の縮小図を隠す") : AWStr("全体の縮小図を表示")];
+        return focusWindow == nil;
     }
     if (focusWindow != nil && (action == @selector(toggleOutlinePane:) || action == @selector(toggleCardPane:)
                                || action == @selector(setGoal:))) {
@@ -1281,6 +1417,7 @@ static NSString *AWHeadingMark(int level)
     [textView setSelectedTextAttributes:[NSDictionary dictionaryWithObject:[AWDocument selectionColor]
                                                                     forKey:NSBackgroundColorAttributeName]];
     [textView setTextContainerInset:[AWDocument textInset]];
+    [miniMap setPaperColor:[AWDocument paperColor] night:[AWDocument isNightPaper]];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
     [textView setNeedsDisplay:YES];
 }
@@ -1518,6 +1655,11 @@ static NSString *AWHeadingMark(int level)
         pageTable = [[NSMutableData alloc] init];
     }
     [pageTable setLength:0];
+    // 縮小図の情報も同じ回り方で作る（段落ごとの行数と、見出しかどうか）
+    if (miniMapEntries == nil) {
+        miniMapEntries = [[NSMutableData alloc] init];
+    }
+    [miniMapEntries setLength:0];
     unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
     unsigned int lines = 0;
     while (lineEnd < length) {
@@ -1527,17 +1669,38 @@ static NSString *AWHeadingMark(int level)
         entry.linesBefore = lines;
         [pageTable appendBytes:&entry length:sizeof(entry)];
         unsigned int chars = contentsEnd - lineStart;
-        lines += (chars == 0) ? 1 : (chars + AW_PAGE_CHARS - 1) / AW_PAGE_CHARS;
+        unsigned int lineCount = (chars == 0) ? 1 : (chars + AW_PAGE_CHARS - 1) / AW_PAGE_CHARS;
+        AWMiniMapEntry mapEntry;
+        mapEntry.linesBefore = lines;
+        mapEntry.lineCount = lineCount;
+        mapEntry.chars = (unsigned short)MIN(chars, 60000);
+        mapEntry.level = (chars == 0) ? 0 : (unsigned short)[AWOutlineParser headingLevelInString:text
+                                                                                         lineStart:lineStart
+                                                                                       contentsEnd:contentsEnd
+                                                                                        titleStart:NULL];
+        [miniMapEntries appendBytes:&mapEntry length:sizeof(mapEntry)];
+        lines += lineCount;
     }
     totalPages = MAX(1, (lines + AW_PAGE_LINES - 1) / AW_PAGE_LINES);
+    [miniMap setEntries:[NSData dataWithData:miniMapEntries] totalLines:lines];
+    [self updateMiniMapVisibleRange];
 }
 
 // 位置 location が何ページ目か（1 から）
 - (unsigned int)pageAtLocation:(unsigned int)location
 {
+    if ([pageTable length] == 0) {
+        return 1;
+    }
+    return MIN(totalPages, [self lineAtLocation:location] / AW_PAGE_LINES + 1);
+}
+
+// location の字が、1 行 40 字で数えて何行目か（0 から）
+- (unsigned int)lineAtLocation:(unsigned int)location
+{
     unsigned int count = [pageTable length] / sizeof(AWPageEntry);
     if (count == 0) {
-        return 1;
+        return 0;
     }
     const AWPageEntry *entries = (const AWPageEntry *)[pageTable bytes];
     // location を含む段落を、半分ずつ絞り込んで探す
@@ -1551,8 +1714,71 @@ static NSString *AWHeadingMark(int level)
         }
     }
     unsigned int offset = (location > entries[low].start) ? location - entries[low].start : 0;
-    unsigned int line = entries[low].linesBefore + offset / AW_PAGE_CHARS;
-    return MIN(totalPages, line / AW_PAGE_LINES + 1);
+    return entries[low].linesBefore + offset / AW_PAGE_CHARS;
+}
+
+#pragma mark 全体の縮小図
+
+- (void)textScrolled:(NSNotification *)notification
+{
+    [self updateMiniMapVisibleRange];
+}
+
+// 本文に見えている範囲を、縮小図の行に直して渡す
+- (void)updateMiniMapVisibleRange
+{
+    if (miniMap == nil || [miniMap isHidden]) {
+        return;
+    }
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    NSTextContainer *container = [textView textContainer];
+    NSRect visible = [textView visibleRect];
+    NSPoint origin = [textView textContainerOrigin];
+    visible.origin.x -= origin.x;
+    visible.origin.y -= origin.y;
+    // まだ並べていない部分を、ここで並べさせない（重くしないため）
+    NSRange glyphs = [layoutManager glyphRangeForBoundingRectWithoutAdditionalLayout:visible inTextContainer:container];
+    NSRange chars = [layoutManager characterRangeForGlyphRange:glyphs actualGlyphRange:NULL];
+    unsigned int first = [self lineAtLocation:chars.location];
+    unsigned int last = [self lineAtLocation:(NSMaxRange(chars) > 0) ? NSMaxRange(chars) - 1 : 0];
+    [miniMap setVisibleFirst:first last:MAX(first, last)];
+}
+
+// 縮小図をクリック・ドラッグした：その行が本文の真ん中に来るようにスクロールする（カーソルは動かさない）
+- (void)miniMapView:(AWMiniMapView *)view scrollToLine:(unsigned int)line
+{
+    unsigned int count = [pageTable length] / sizeof(AWPageEntry);
+    if (count == 0) {
+        return;
+    }
+    const AWPageEntry *entries = (const AWPageEntry *)[pageTable bytes];
+    // line を含む段落を、半分ずつ絞り込んで探す
+    unsigned int low = 0, high = count - 1;
+    while (low < high) {
+        unsigned int mid = (low + high + 1) / 2;
+        if (entries[mid].linesBefore <= line) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    NSString *text = [[textView textStorage] string];
+    unsigned int location = entries[low].start + (line - entries[low].linesBefore) * AW_PAGE_CHARS;
+    location = MIN(location, [text length]);
+
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    if ([layoutManager numberOfGlyphs] == 0) {
+        return;
+    }
+    NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(location, 0) actualCharacterRange:NULL];
+    unsigned int glyph = MIN(glyphs.location, [layoutManager numberOfGlyphs] - 1);
+    NSRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+    float y = lineRect.origin.y + [textView textContainerOrigin].y;
+    float visibleHeight = [[textScroll contentView] bounds].size.height;
+    float maxY = MAX(0, [textView frame].size.height - visibleHeight);
+    NSPoint point = NSMakePoint(0, MIN(maxY, MAX(0, y - visibleHeight / 2)));
+    [[textScroll contentView] scrollToPoint:point];
+    [textScroll reflectScrolledClipView:[textScroll contentView]];
 }
 
 // カーソルが動いたら、一覧の選択と下の欄を更新する
@@ -1723,6 +1949,7 @@ static NSString *AWHeadingMark(int level)
     [textPane removeFromSuperview];
     [textPane setFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height - AW_FOCUS_INFO_HEIGHT)];
     [content addSubview:textPane];
+    [self layoutTextPane];   // 集中モードでは縮小図を隠す
     [self applyFocusLayout];
 
     [AWFocusWindow hideMenuBar];
@@ -1766,6 +1993,8 @@ static NSString *AWHeadingMark(int level)
     [old release];
 
     [self layoutPanes];
+    [self layoutTextPane];   // 縮小図を戻す
+    [self updateMiniMapVisibleRange];
     [[self window] makeKeyAndOrderFront:nil];
     [[self window] makeFirstResponder:textView];
     [textView setSelectedRange:selection];

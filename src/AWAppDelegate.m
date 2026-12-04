@@ -136,6 +136,8 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
     item = AWAddItem(viewMenu, "カード欄を隠す", @selector(toggleCardPane:), @"2");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
+    item = AWAddItem(viewMenu, "全体の縮小図を隠す", @selector(toggleMiniMap:), @"3");
+    [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
     [viewMenu addItem:[NSMenuItem separatorItem]];
     // 画面いっぱいに本文だけを出す（⌘⌃F。Esc でも戻る）
     item = AWAddItem(viewMenu, "集中モード", @selector(toggleFocusMode:), @"f");
