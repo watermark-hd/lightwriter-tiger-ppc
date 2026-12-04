@@ -1,0 +1,1800 @@
+// AWWindowController.m
+
+#import "AWWindowController.h"
+#import "AWDocument.h"
+#import "AWOutlineParser.h"
+#import "AWOutlineController.h"
+#import "AWHeading.h"
+#import "AWCardController.h"
+#import "AWCardStore.h"
+#import "AWCommon.h"
+#import "AWPaneHeader.h"
+#import "AWDiary.h"
+#import "AWDocxExporter.h"
+#import "AWRtfExporter.h"
+#import "AWGenkoView.h"
+#import "AWFocusWindow.h"
+#import "AWTextView.h"
+
+// 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
+#define AW_OUTLINE_DELAY   0.5
+// 下の欄の高さ
+#define AW_STATUS_HEIGHT   26.0
+// ページ番号の数え方（1 行 40 字、30 行で 1 ページ。A4 の書類・応募原稿でよく使う形）
+#define AW_PAGE_CHARS      40
+#define AW_PAGE_LINES      30
+
+// ページ番号の表の 1 段落分
+typedef struct {
+    unsigned int start;       // 段落の始まりの位置
+    unsigned int linesBefore; // それより前の行数
+} AWPageEntry;
+
+// 集中モードで本文を並べる幅（字数）。原稿用紙の 1 行より少し長め
+#define AW_FOCUS_COLUMN_CHARS 40
+
+// メタル調のウインドウでは、何も描いていない部分をつまむとウインドウが動く。
+// 欄の区切りをつまんだときは、ウインドウではなく区切りが動くようにする
+@interface AWSplitView : NSSplitView
+@end
+@implementation AWSplitView
+- (BOOL)mouseDownCanMoveWindow
+{
+    return NO;
+}
+@end
+
+// 欄の最小の幅
+#define AW_PANE_MIN_WIDTH  80.0
+#define AW_TEXT_MIN_WIDTH  200.0
+
+// 設定（NSUserDefaults）の名前
+#define AW_KEY_OUTLINE_VISIBLE @"AWOutlineVisible"
+#define AW_KEY_CARD_VISIBLE    @"AWCardVisible"
+#define AW_KEY_OUTLINE_WIDTH   @"AWOutlineWidth"
+#define AW_KEY_CARD_WIDTH      @"AWCardWidth"
+
+// 数字を 3 桁ごとにカンマで区切る（例：12345 → 12,345）
+static NSString *AWFormatNumber(unsigned int n)
+{
+    NSMutableString *s = [NSMutableString stringWithFormat:@"%u", n];
+    int i;
+    for (i = (int)[s length] - 3; i > 0; i -= 3) {
+        [s insertString:@"," atIndex:i];
+    }
+    return s;
+}
+
+@interface AWWindowController (Private)
+- (void)buildContentView;
+- (NSView *)makeTextPaneWithFrame:(NSRect)frame;
+- (NSView *)makeOutlinePaneWithFrame:(NSRect)frame;
+- (NSButton *)makeToggleButtonWithTitle:(NSString *)title x:(float)x action:(SEL)action toolTip:(NSString *)toolTip;
+- (void)layoutPanes;
+- (void)saveLayoutDefaults;
+- (void)attachTextStorage;
+- (void)textStorageDidChange:(NSNotification *)notification;
+- (void)textAttributesDidChange:(NSNotification *)notification;
+- (void)appearanceDidChange:(NSNotification *)notification;
+- (void)outlineTimerFired:(NSTimer *)timer;
+- (void)updateHeadings;
+- (void)updateStatus;
+- (void)jumpToRange:(NSRange)range lineAtTop:(BOOL)lineAtTop;
+- (void)showAddHeadingMenu:(id)sender;
+- (void)addHeading:(id)sender;
+- (void)replaceTextInRange:(NSRange)range withString:(NSString *)string;
+- (void)updateHeadingFonts;
+- (void)updatePageTable;
+- (void)updateGoal;
+- (void)goalButtonClicked:(id)sender;
+- (unsigned int)pageAtLocation:(unsigned int)location;
+- (void)prepareDiary;
+- (void)performInitialDiaryJump;
+- (void)selectCurrentDiaryDay;
+- (void)modeChanged:(id)sender;
+- (void)finishModeSwitch;
+- (void)showExportPanel;
+- (void)applyHeadingStyleInRange:(NSRange)range;
+- (void)enterFocusMode;
+- (void)exitFocusMode;
+- (void)applyFocusLayout;
+- (void)sheetWillBegin:(NSNotification *)notification;
+@end
+
+@implementation AWWindowController
+
++ (void)initialize
+{
+    // 設定の初期値（初めて起動したとき）
+    NSDictionary *defaults = [NSDictionary dictionaryWithObjectsAndKeys:
+                                 [NSNumber numberWithBool:YES], AW_KEY_OUTLINE_VISIBLE,
+                                 [NSNumber numberWithBool:YES], AW_KEY_CARD_VISIBLE,
+                                 [NSNumber numberWithFloat:180.0], AW_KEY_OUTLINE_WIDTH,
+                                 [NSNumber numberWithFloat:240.0], AW_KEY_CARD_WIDTH,
+                                 nil];
+    [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
+}
+
+- (id)init
+{
+    // 画面に収まる大きさで作る（iBook は 1024×768）
+    NSRect screen = [[NSScreen mainScreen] visibleFrame];
+    float width = MIN(980.0, screen.size.width - 20.0);
+    float height = MIN(700.0, screen.size.height - 20.0);
+    NSRect frame = NSMakeRect(0, 0, width, height);
+
+    // NSTexturedBackgroundWindowMask：Tiger の「メタル」のウインドウ（iTunes や Safari と同じ。下の角が丸くなる）。
+    // 10.5 以降では、灰色のなめらかな濃淡のウインドウになる
+    unsigned int style = NSTitledWindowMask | NSClosableWindowMask
+                       | NSMiniaturizableWindowMask | NSResizableWindowMask
+                       | NSTexturedBackgroundWindowMask;
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:frame
+                                                   styleMask:style
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:YES];
+    self = [super initWithWindow:window];
+    [window release];
+
+    if (self != nil) {
+        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+        outlineVisible = [ud boolForKey:AW_KEY_OUTLINE_VISIBLE];
+        cardVisible = [ud boolForKey:AW_KEY_CARD_VISIBLE];
+        outlineWidth = [ud floatForKey:AW_KEY_OUTLINE_WIDTH];
+        cardWidth = [ud floatForKey:AW_KEY_CARD_WIDTH];
+
+        [window setMinSize:NSMakeSize(500, 300)];
+        [window setDelegate:self];
+        [window center];
+        [self buildContentView];
+    }
+    return self;
+}
+
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [outlineTimer invalidate];
+    [outlineTimer release];
+    [outlineController detach];
+    [outlineController release];
+    [diaryHeadings release];
+    [cardController detach];
+    [cardController release];
+    [outlinePane release];
+    [cardPane release];
+    [textPane release];
+    [regularFont release];
+    [boldFont release];
+    [pageTable release];
+    [super dealloc];
+}
+
+- (NSTextView *)textView
+{
+    return textView;
+}
+
+// 書類が結びつけられたら、書類の本文を表示する
+- (void)setDocument:(NSDocument *)document
+{
+    [super setDocument:document];
+    if (document != nil) {
+        [cardController setDocument:(AWDocument *)document];   // 本文より先に（本文をつなぐと結びつき先の表示を更新するため）
+        [self attachTextStorage];
+    }
+}
+
+#pragma mark 画面の組み立て
+
+- (void)buildContentView
+{
+    NSView *content = [[self window] contentView];
+    NSRect bounds = [content bounds];
+
+    // 3 つの欄を並べる NSSplitView（下の欄の分だけ上にずらす）
+    NSRect splitFrame = NSMakeRect(0, AW_STATUS_HEIGHT,
+                                   bounds.size.width, bounds.size.height - AW_STATUS_HEIGHT);
+    splitView = [[AWSplitView alloc] initWithFrame:splitFrame];
+    [splitView setVertical:YES];   // 左右に並べる
+    [splitView setDelegate:self];
+    [splitView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+
+    NSRect paneFrame = NSMakeRect(0, 0, 200, splitFrame.size.height);
+
+    outlineController = [[AWOutlineController alloc] init];
+    [outlineController setDelegate:self];
+    outlinePane = [[self makeOutlinePaneWithFrame:paneFrame] retain];
+    cardController = [[AWCardController alloc] init];
+    [cardController setDelegate:self];
+    cardPane = [[cardController makeCardPaneWithFrame:paneFrame] retain];
+    textPane = [[self makeTextPaneWithFrame:paneFrame] retain];
+
+    [content addSubview:splitView];
+    [splitView release];   // content が持つ
+
+    // 下の欄はメタルの地のまま（区切り線は引かない。ウインドウの下の丸い角までひと続きに見せる）
+
+    // 左端に「見出し」「カード」の切り替えボタン（当時の iTunes や Mail の左下のボタンのように）
+    outlineToggle = [self makeToggleButtonWithTitle:AWStr("見出し") x:6
+                                             action:@selector(toggleOutlinePane:)
+                                            toolTip:AWStr("見出し一覧を表示／隠す（⌘⌥1）")];
+    cardToggle = [self makeToggleButtonWithTitle:AWStr("カード") x:NSMaxX([outlineToggle frame]) - 4
+                                          action:@selector(toggleCardPane:)
+                                         toolTip:AWStr("カード欄を表示／隠す（⌘⌥2）")];
+
+    // 右端に「文章｜日記」の切り替え
+    modeControl = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(0, 2, 110, 22)];
+    [modeControl setSegmentCount:2];
+    [[modeControl cell] setControlSize:NSSmallControlSize];
+    [modeControl setFont:[NSFont systemFontOfSize:11.0]];
+    [modeControl setLabel:AWStr("文章") forSegment:0];
+    [modeControl setLabel:AWStr("日記") forSegment:1];
+    [modeControl setWidth:50 forSegment:0];
+    [modeControl setWidth:50 forSegment:1];
+    [modeControl sizeToFit];
+    [modeControl setFrameOrigin:NSMakePoint(bounds.size.width - NSWidth([modeControl frame]) - 20, 2)];
+    [modeControl setSelectedSegment:0];
+    [modeControl setTarget:self];
+    [modeControl setAction:@selector(modeChanged:)];
+    [modeControl setAutoresizingMask:(NSViewMinXMargin | NSViewMaxYMargin)];
+    [[modeControl cell] setToolTip:AWStr("文章と日記を切り替える") forSegment:0];
+    [[modeControl cell] setToolTip:AWStr("文章と日記を切り替える") forSegment:1];
+    [content addSubview:modeControl];
+    [modeControl release];   // content が持つ
+
+    // 目標字数の表示（「文章｜日記」の左）。目標が無いときは隠す
+    float goalRight = NSMinX([modeControl frame]) - 10;
+    goalLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(goalRight - 150, 5, 150, 16)];
+    [goalLabel setEditable:NO];
+    [goalLabel setSelectable:NO];
+    [goalLabel setBordered:NO];
+    [goalLabel setDrawsBackground:NO];
+    [goalLabel setFont:[NSFont systemFontOfSize:11.0]];
+    [goalLabel setAlignment:NSRightTextAlignment];
+    [goalLabel setAutoresizingMask:(NSViewMinXMargin | NSViewMaxYMargin)];
+    [goalLabel setHidden:YES];
+    [content addSubview:goalLabel];
+    [goalLabel release];
+    // Tiger 標準の青い進み具合の線（ぼかしなどの重い処理はなく、OS の部品なので軽い）
+    goalBar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(goalRight - 150 - 96, 5, 90, 14)];
+    [goalBar setIndeterminate:NO];
+    [goalBar setControlSize:NSSmallControlSize];
+    [goalBar setMinValue:0];
+    [goalBar setMaxValue:100];
+    [goalBar setAutoresizingMask:(NSViewMinXMargin | NSViewMaxYMargin)];
+    [goalBar setHidden:YES];
+    [content addSubview:goalBar];
+    [goalBar release];
+
+    float statusX = NSMaxX([cardToggle frame]) + 10;
+    statusField = [[NSTextField alloc] initWithFrame:NSMakeRect(statusX, 5, NSMinX([goalBar frame]) - statusX - 8, 16)];
+    [statusField setEditable:NO];
+    [statusField setSelectable:NO];
+    [statusField setBordered:NO];
+    [statusField setDrawsBackground:NO];
+    [statusField setFont:[NSFont systemFontOfSize:11.0]];
+    [statusField setTextColor:[NSColor darkGrayColor]];
+    [statusField setAutoresizingMask:(NSViewWidthSizable | NSViewMaxYMargin)];
+    [statusField setStringValue:@""];
+    [content addSubview:statusField];
+    [statusField release];
+
+    [self layoutPanes];
+    [[self window] setInitialFirstResponder:textView];
+}
+
+// 下の欄の切り替えボタン（押すたびに「へこんだ／戻った」が切り替わる）
+- (NSButton *)makeToggleButtonWithTitle:(NSString *)title x:(float)x action:(SEL)action toolTip:(NSString *)toolTip
+{
+    // Aqua の丸いボタン（小さめ）。欄が出ているときは青く光った状態になる
+    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, 1, 64, 24)];
+    [button setBezelStyle:NSRoundedBezelStyle];
+    [[button cell] setControlSize:NSSmallControlSize];
+    [button setButtonType:NSPushOnPushOffButton];
+    [button setFont:[NSFont systemFontOfSize:11.0]];
+    [button setTitle:title];
+    [button setTarget:self];
+    [button setAction:action];
+    [button setToolTip:toolTip];
+    [button setAutoresizingMask:NSViewMaxYMargin];
+    [[[self window] contentView] addSubview:button];
+    [button release];   // contentView が持つ
+    return button;
+}
+
+// 見出し一覧の欄：上の帯（「見出し」と「追加＋」）の下に一覧を置く
+- (NSView *)makeOutlinePaneWithFrame:(NSRect)frame
+{
+    NSView *pane = [[[NSView alloc] initWithFrame:frame] autorelease];
+    float h = frame.size.height;
+
+    AWPaneHeader *header = [[AWPaneHeader alloc] initWithFrame:NSMakeRect(0, h - AW_PANE_HEADER_HEIGHT,
+                                                                          frame.size.width, AW_PANE_HEADER_HEIGHT)
+                                                         title:AWStr("見出し")];
+    addHeadingButton = [header addButtonWithTitle:AWStr("追加＋")
+                        target:self
+                        action:@selector(showAddHeadingMenu:)
+                       toolTip:AWStr("カーソルのある場所に見出しを足す")];
+    [header setAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];   // 幅に合わせ、上にくっつく
+    [pane addSubview:header];
+    [header release];   // pane が持つ
+
+    NSRect listFrame = NSMakeRect(0, 0, frame.size.width, MAX(0, h - AW_PANE_HEADER_HEIGHT));
+    NSScrollView *list = [outlineController makeOutlinePaneWithFrame:listFrame];
+    [list setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+    [pane addSubview:list];
+    return pane;
+}
+
+// 本文欄
+- (NSView *)makeTextPaneWithFrame:(NSRect)frame
+{
+    NSScrollView *scrollView = [[[NSScrollView alloc] initWithFrame:frame] autorelease];
+    [scrollView setBorderType:NSNoBorder];
+    [scrollView setHasVerticalScroller:YES];
+    [scrollView setHasHorizontalScroller:NO];
+
+    NSSize size = [scrollView contentSize];
+    textView = [[AWTextView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+    [textView setMinSize:NSMakeSize(0.0, size.height)];
+    [textView setMaxSize:NSMakeSize(FLT_MAX, FLT_MAX)];
+    [textView setVerticallyResizable:YES];
+    [textView setHorizontallyResizable:NO];
+    [textView setAutoresizingMask:NSViewWidthSizable];
+    [[textView textContainer] setContainerSize:NSMakeSize(size.width, FLT_MAX)];
+    [[textView textContainer] setWidthTracksTextView:YES];
+    // 紙の色と余白（環境設定。広めの余白と生成りの紙で、事務的でない落ち着いた画面にする）
+    [textView setTextContainerInset:[AWDocument textInset]];
+    [textView setBackgroundColor:[AWDocument paperColor]];
+    [(AWTextView *)textView setGridColor:[AWDocument gridColor]];   // 原稿用紙のマス目（環境設定）
+    [textView setInsertionPointColor:[AWDocument textColor]];
+    [(AWTextView *)textView setThinText:[AWDocument isNightPaper]];   // 夜は字が太って見えないように       // カーソルの色（夜は生成り）
+    [textView setSelectedTextAttributes:[NSDictionary dictionaryWithObject:[AWDocument selectionColor]
+                                                                    forKey:NSBackgroundColorAttributeName]];
+
+    // 書式なしテキストとして使う。日本語の長文で邪魔になる自動機能はオフ
+    [textView setRichText:NO];
+    [textView setImportsGraphics:NO];
+    [textView setUsesFontPanel:NO];
+    [textView setUsesRuler:NO];
+    [textView setContinuousSpellCheckingEnabled:NO];
+    [textView setAllowsUndo:YES];
+    [textView setUsesFindPanel:YES];
+    [textView setTypingAttributes:[AWDocument defaultTextAttributes]];
+    [textView setDelegate:self];
+
+    // 10.5 以降だけにある「必要な部分だけレイアウトする」機能。使える OS のときだけ有効にする
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    if ([layoutManager respondsToSelector:@selector(setAllowsNonContiguousLayout:)]) {
+        [layoutManager setValue:[NSNumber numberWithBool:YES] forKey:@"allowsNonContiguousLayout"];
+    }
+
+    [scrollView setDocumentView:textView];
+    [textView release];   // scrollView が持つ
+
+    // スクロール時に「描いてある部分をずらしてコピー」しない。
+    // Tiger では、裏で行の並べ直しが続いている間に速くスクロールすると、
+    // コピーした部分と描き足した部分がずれて、文字が重なって見えることがあるため。
+    [[scrollView contentView] setCopiesOnScroll:NO];
+    return scrollView;
+}
+
+#pragma mark 欄の配置
+
+// 表示する欄を NSSplitView に並べ、それぞれの幅を決める
+- (void)layoutPanes
+{
+    if (focusWindow != nil) {
+        return;   // 集中モードの間は、本文欄が別のウインドウに移っているので並べ直さない
+    }
+    layingOut = YES;
+
+    // 日記ではカード欄を出さない（書くときに余計なものが目に入らないように）
+    BOOL showCards = cardVisible && !diaryMode;
+    NSMutableArray *wanted = [NSMutableArray array];
+    if (outlineVisible) {
+        [wanted addObject:outlinePane];
+    }
+    if (showCards) {
+        [wanted addObject:cardPane];
+    }
+    [wanted addObject:textPane];
+
+    // 並びが変わったときだけ、欄を外して付け直す
+    if (![[splitView subviews] isEqualToArray:wanted]) {
+        NSResponder *first = [[self window] firstResponder];
+        NSArray *current = [[[splitView subviews] copy] autorelease];
+        unsigned int i;
+        for (i = 0; i < [current count]; i++) {
+            [[current objectAtIndex:i] removeFromSuperview];
+        }
+        for (i = 0; i < [wanted count]; i++) {
+            [splitView addSubview:[wanted objectAtIndex:i]];
+        }
+        // 外したときに入力先が外れたら、本文欄に戻す
+        if ([first isKindOfClass:[NSView class]] && [(NSView *)first window] == nil) {
+            [[self window] makeFirstResponder:textView];
+        }
+    }
+
+    // 幅を決める。本文欄は AW_TEXT_MIN_WIDTH 以上を残す
+    NSRect bounds = [splitView bounds];
+    float divider = [splitView dividerThickness];
+    int sideCount = (int)[wanted count] - 1;
+    float available = bounds.size.width - AW_TEXT_MIN_WIDTH - divider * sideCount;
+    float limit = (sideCount > 0) ? MAX(AW_PANE_MIN_WIDTH, available / sideCount) : 0;
+    float x = 0;
+
+    if (outlineVisible) {
+        float w = MAX(AW_PANE_MIN_WIDTH, MIN(outlineWidth, limit));
+        [outlinePane setFrame:NSMakeRect(x, 0, w, bounds.size.height)];
+        x += w + divider;
+    }
+    if (showCards) {
+        float w = MAX(AW_PANE_MIN_WIDTH, MIN(cardWidth, limit));
+        [cardPane setFrame:NSMakeRect(x, 0, w, bounds.size.height)];
+        x += w + divider;
+    }
+    [textPane setFrame:NSMakeRect(x, 0, MAX(0, bounds.size.width - x), bounds.size.height)];
+
+    [splitView setNeedsDisplay:YES];
+
+    // 下の欄のボタンの「へこみ」を、欄が出ているかどうかにそろえる
+    [outlineToggle setState:outlineVisible ? NSOnState : NSOffState];
+    [cardToggle setState:cardVisible ? NSOnState : NSOffState];
+    [cardToggle setHidden:diaryMode];
+    [addHeadingButton setHidden:diaryMode];   // 日記の一覧は日付なので、見出しは足さない
+    layingOut = NO;
+}
+
+- (void)saveLayoutDefaults
+{
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    [ud setBool:outlineVisible forKey:AW_KEY_OUTLINE_VISIBLE];
+    [ud setBool:cardVisible forKey:AW_KEY_CARD_VISIBLE];
+    [ud setFloat:outlineWidth forKey:AW_KEY_OUTLINE_WIDTH];
+    [ud setFloat:cardWidth forKey:AW_KEY_CARD_WIDTH];
+}
+
+- (IBAction)toggleOutlinePane:(id)sender
+{
+    outlineVisible = !outlineVisible;
+    [self layoutPanes];
+    [self saveLayoutDefaults];
+}
+
+- (IBAction)toggleCardPane:(id)sender
+{
+    cardVisible = !cardVisible;
+    [self layoutPanes];
+    [self saveLayoutDefaults];
+}
+
+// メニューの文字を「表示」「隠す」に切り替える
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    SEL action = [item action];
+    if (action == @selector(toggleFocusMode:)) {
+        [item setTitle:(focusWindow != nil) ? AWStr("集中モードを終える") : AWStr("集中モード")];
+        return YES;
+    }
+    if (focusWindow != nil && (action == @selector(toggleOutlinePane:) || action == @selector(toggleCardPane:)
+                               || action == @selector(setGoal:))) {
+        return NO;   // 集中モードの間は使わない
+    }
+    if (action == @selector(toggleOutlinePane:)) {
+        [item setTitle:outlineVisible ? AWStr("見出し一覧を隠す") : AWStr("見出し一覧を表示")];
+        return YES;
+    }
+    if (action == @selector(toggleCardPane:)) {
+        [item setTitle:cardVisible ? AWStr("カード欄を隠す") : AWStr("カード欄を表示")];
+        return !diaryMode;   // 日記ではカード欄を使わない
+    }
+    if (action == @selector(insertToday:)) {
+        return diaryMode;   // 日記のときだけ使える
+    }
+    if (action == @selector(setGoal:)) {
+        return !diaryMode;  // 日記では目標字数を使わない
+    }
+    return YES;   // NSWindowController にはこのメソッドが無いので super は呼ばない
+}
+
+#pragma mark 見出しをつける（書式メニューと「追加＋」）
+
+// 行の先頭にある見出しの記号（#・■・□）と、そのあとの空白の文字数を返す
+static unsigned int AWHeadingMarkLength(NSString *line)
+{
+    unsigned int length = [line length];
+    unsigned int i = 0;
+    if (length == 0) {
+        return 0;
+    }
+    unichar c = [line characterAtIndex:0];
+    if (c == '#') {
+        while (i < length && [line characterAtIndex:i] == '#') {
+            i++;
+        }
+    } else if (c == 0x25A0 || c == 0x25A1) {   // ■ □
+        i = 1;
+    } else {
+        return 0;
+    }
+    while (i < length) {
+        c = [line characterAtIndex:i];
+        if (c != ' ' && c != '\t' && c != 0x3000) {   // 半角・タブ・全角の空白を飛ばす
+            break;
+        }
+        i++;
+    }
+    return i;
+}
+
+// 階層の数だけ # を並べ、空白を 1 つ足す（例：2 → "## "）
+static NSString *AWHeadingMark(int level)
+{
+    NSMutableString *mark = [NSMutableString string];
+    int i;
+    for (i = 0; i < level; i++) {
+        [mark appendString:@"#"];
+    }
+    [mark appendString:@" "];
+    return mark;
+}
+
+// 本文の一部を書き換える。⌘Z で取り消せるように、NSTextView の決まった手順で行う
+- (void)replaceTextInRange:(NSRange)range withString:(NSString *)string
+{
+    if (![textView shouldChangeTextInRange:range replacementString:string]) {
+        return;
+    }
+    NSAttributedString *attributed = [[NSAttributedString alloc] initWithString:string
+                                                                     attributes:[AWDocument defaultTextAttributes]];
+    [[textView textStorage] replaceCharactersInRange:range withAttributedString:attributed];
+    [attributed release];
+    [textView didChangeText];
+}
+
+- (IBAction)setHeadingLevel:(id)sender
+{
+    int level = [sender tag];
+    NSString *text = [[textView textStorage] string];
+    NSRange selection = [textView selectedRange];
+    unsigned int lineStart, lineEnd, contentsEnd;
+    [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(selection.location, 0)];
+
+    NSString *line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+    unsigned int markLength = AWHeadingMarkLength(line);
+    NSString *name = [line substringFromIndex:markLength];
+
+    if (level <= 0) {
+        // 見出しをやめる：記号だけを消す
+        if (markLength == 0) {
+            NSBeep();   // もともと見出しではない
+            return;
+        }
+        [self replaceTextInRange:NSMakeRange(lineStart, markLength) withString:@""];
+        [textView setSelectedRange:NSMakeRange(lineStart + [name length], 0)];
+    } else if ([name length] == 0) {
+        // 空の行なら「新しい見出し」と入れて、その文字を選ぶ（そのまま打てば名前になる）
+        NSString *mark = AWHeadingMark(level);
+        NSString *newName = AWStr("新しい見出し");
+        [self replaceTextInRange:NSMakeRange(lineStart, contentsEnd - lineStart)
+                      withString:[mark stringByAppendingString:newName]];
+        [textView setSelectedRange:NSMakeRange(lineStart + [mark length], [newName length])];
+    } else {
+        // 文字のある行：先頭の記号だけを付け替える。カーソルは同じ文字の位置に残す
+        NSString *mark = AWHeadingMark(level);
+        [self replaceTextInRange:NSMakeRange(lineStart, markLength) withString:mark];
+        unsigned int nameStart = lineStart + [mark length];
+        unsigned int cursor = nameStart;
+        if (selection.location > lineStart + markLength) {
+            cursor = nameStart + (selection.location - lineStart - markLength);
+        }
+        [textView setSelectedRange:NSMakeRange(cursor, 0)];
+    }
+
+    [[self window] makeFirstResponder:textView];
+    [textView scrollRangeToVisible:[textView selectedRange]];
+    [self updateHeadings];   // 0.5 秒待たずに、すぐ一覧へ出す
+}
+
+// 見出し一覧の「追加＋」：どの大きさの見出しを足すかを選ぶメニューを出す
+- (void)showAddHeadingMenu:(id)sender
+{
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:@""] autorelease];
+    NSMenuItem *item;
+    item = [menu addItemWithTitle:AWStr("大見出しを追加") action:@selector(addHeading:) keyEquivalent:@""];
+    [item setTag:1];
+    [item setTarget:self];
+    item = [menu addItemWithTitle:AWStr("中見出しを追加") action:@selector(addHeading:) keyEquivalent:@""];
+    [item setTag:2];
+    [item setTarget:self];
+    item = [menu addItemWithTitle:AWStr("小見出しを追加") action:@selector(addHeading:) keyEquivalent:@""];
+    [item setTag:3];
+    [item setTarget:self];
+    [NSMenu popUpContextMenu:menu withEvent:[NSApp currentEvent] forView:sender];
+}
+
+// カーソルのある行が空ならそこを、文字があればその行の下に新しい行を作って見出しにする
+- (void)addHeading:(id)sender
+{
+    NSString *text = [[textView textStorage] string];
+    NSRange selection = [textView selectedRange];
+    unsigned int lineStart, lineEnd, contentsEnd;
+    [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(selection.location, 0)];
+
+    if (contentsEnd > lineStart) {
+        // 行の終わりで改行して、空の行を作る
+        [self replaceTextInRange:NSMakeRange(contentsEnd, 0) withString:@"\n"];
+        [textView setSelectedRange:NSMakeRange(contentsEnd + 1, 0)];
+    }
+    [self setHeadingLevel:sender];   // 空の行なので「新しい見出し」が入って選ばれる
+}
+
+#pragma mark 見出し行の太字
+
+// 環境設定のフォントと、その太字版を用意する（フォントが変わったときだけ作り直す）
+- (void)updateHeadingFonts
+{
+    NSFont *font = [[AWDocument defaultTextAttributes] objectForKey:NSFontAttributeName];
+    if (font == nil || [font isEqual:regularFont]) {
+        return;
+    }
+    [regularFont release];
+    regularFont = [font retain];
+    [boldFont release];
+    // 同じ書体の太い版（ヒラギノ明朝 W3 なら W6）。無ければ元のまま
+    boldFont = [[[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSBoldFontMask] retain];
+}
+
+// range を含む行を調べ、見出し行は太字、それ以外は普通の文字にする
+- (void)applyHeadingStyleInRange:(NSRange)range
+{
+    NSTextStorage *storage = [textView textStorage];
+    NSString *text = [storage string];
+    unsigned int length = [text length];
+    if (length == 0) {
+        return;
+    }
+    [self updateHeadingFonts];
+    if (regularFont == nil || boldFont == nil) {
+        return;
+    }
+
+    range = [text lineRangeForRange:NSMakeRange(MIN(range.location, length),
+                                                MIN(range.length, length - MIN(range.location, length)))];
+    unsigned int lineEnd = range.location;
+    unsigned int end = NSMaxRange(range);
+    while (lineEnd < end) {
+        unsigned int lineStart, contentsEnd;
+        [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(lineEnd, 0)];
+        if (contentsEnd <= lineStart) {
+            continue;   // 空行
+        }
+        int level = [AWOutlineParser headingLevelInString:text lineStart:lineStart
+                                              contentsEnd:contentsEnd titleStart:NULL];
+        NSFont *wanted = (level > 0) ? boldFont : regularFont;
+        // 行全体が同じフォントならそのまま（無駄な書き換えをしない）
+        NSRange same;
+        NSFont *current = [storage attribute:NSFontAttributeName atIndex:lineStart
+                       longestEffectiveRange:&same inRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        if (current == wanted && NSMaxRange(same) >= contentsEnd) {
+            continue;
+        }
+        [storage addAttribute:NSFontAttributeName value:wanted
+                        range:NSMakeRange(lineStart, contentsEnd - lineStart)];
+    }
+}
+
+// 本文が書き換わる直前に呼ばれる（NSTextStorage の delegate）。変わった行の太字を直す
+- (void)textStorageWillProcessEditing:(NSNotification *)notification
+{
+    NSTextStorage *storage = [notification object];
+    [self applyHeadingStyleInRange:[storage editedRange]];
+}
+
+#pragma mark 見出しの名前の書き換え（見出し一覧のダブルクリック）
+
+- (void)outlineController:(AWOutlineController *)controller
+            renameHeading:(AWHeading *)heading
+                       to:(NSString *)newTitle
+{
+    NSString *title = [newTitle stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if ([title length] == 0 || [title isEqualToString:[heading title]]) {
+        return;   // 空にした・変わっていないときは何もしない
+    }
+
+    unsigned int location = [heading location];
+
+    // 本文の見出し行の、記号より後ろを書き換える
+    NSString *text = [[textView textStorage] string];
+    if (location >= [text length]) {
+        return;
+    }
+    unsigned int lineStart, lineEnd, contentsEnd, titleStart;
+    [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(location, 0)];
+    if ([AWOutlineParser headingLevelInString:text lineStart:lineStart
+                                  contentsEnd:contentsEnd titleStart:&titleStart] == 0) {
+        return;   // 見出しではなくなっている
+    }
+    [self replaceTextInRange:NSMakeRange(titleStart, contentsEnd - titleStart) withString:title];
+    [[[self document] undoManager] setActionName:AWStr("見出しの名前の変更")];
+    [self updateHeadings];   // 結びついたカードの付け替えも、この中で自動で行われる
+}
+
+
+#pragma mark 書き出し（Word）
+
+#define AW_KEY_EXPORT_LAYOUT    @"AWExportLayout"
+#define AW_KEY_EXPORT_FONT      @"AWExportFont"
+#define AW_KEY_EXPORT_HEADINGS  @"AWExportHeadings"
+#define AW_KEY_EXPORT_BREAK     @"AWExportChapterBreak"
+#define AW_KEY_EXPORT_FULLWIDTH @"AWExportFullWidth"
+#define AW_KEY_EXPORT_RUBY      @"AWExportRuby"
+
+- (IBAction)exportWord:(id)sender
+{
+    exportFormat = 0;
+    [self showExportPanel];
+}
+
+- (IBAction)exportRTF:(id)sender
+{
+    exportFormat = 1;
+    [self showExportPanel];
+}
+
+- (IBAction)exportGenkoPDF:(id)sender
+{
+    exportFormat = 2;
+    [self showExportPanel];
+}
+
+// カーソルのある章（大見出しから次の大見出しの手前まで）を原稿用紙の PDF にして、プレビュー.app で開く
+- (IBAction)previewGenko:(id)sender
+{
+    NSString *text = [[textView textStorage] string];
+    unsigned int cursor = [textView selectedRange].location;
+    NSArray *headings = [outlineController headings];
+    unsigned int start = 0, end = [text length];
+    unsigned int i;
+    for (i = 0; i < [headings count]; i++) {
+        AWHeading *heading = [headings objectAtIndex:i];   // 型をはっきり書く
+        if ([heading level] != 1) {
+            continue;
+        }
+        if ([heading location] <= cursor) {
+            start = [heading location];   // カーソルより前の、いちばん近い大見出し
+        } else {
+            end = [heading location];     // カーソルより後の、最初の大見出し
+            break;
+        }
+    }
+    if (start > end || end > [text length]) {
+        start = 0;
+        end = [text length];
+    }
+    NSString *chapter = [text substringWithRange:NSMakeRange(start, end - start)];
+    NSString *title = [[[self document] displayName] stringByDeletingPathExtension];
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                         [NSString stringWithFormat:AWStr("%@（原稿用紙プレビュー）.pdf"), title]];
+    NSString *message = nil;
+    if (![AWGenkoView exportText:chapter title:title toPath:path
+                 includeHeadings:YES chapterBreak:NO ruby:YES pages:NULL error:&message]) {
+        NSBeginAlertSheet(AWStr("プレビューを作れませんでした"), @"OK", nil, nil, [self window],
+                          nil, NULL, NULL, NULL, @"%@", (message != nil) ? message : @"");
+        return;
+    }
+    [[NSWorkspace sharedWorkspace] openFile:path withApplication:@"Preview"];
+}
+
+// 書き出しの画面（Word と RTF で同じ選択肢）
+- (void)showExportPanel
+{
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSDictionary *initial = [NSDictionary dictionaryWithObjectsAndKeys:
+                                [NSNumber numberWithInt:0], AW_KEY_EXPORT_LAYOUT,
+                                [NSNumber numberWithInt:0], AW_KEY_EXPORT_FONT,
+                                [NSNumber numberWithBool:YES], AW_KEY_EXPORT_HEADINGS,
+                                [NSNumber numberWithBool:NO], AW_KEY_EXPORT_BREAK,
+                                [NSNumber numberWithBool:YES], AW_KEY_EXPORT_FULLWIDTH,
+                                [NSNumber numberWithBool:YES], AW_KEY_EXPORT_RUBY, nil];
+    [ud registerDefaults:initial];
+
+    // 保存の画面の下に足す選択肢
+    NSView *options = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 440, 170)] autorelease];
+    NSArray *labels = [NSArray arrayWithObjects:AWStr("体裁："), AWStr("フォント："), nil];
+    unsigned int n;
+    for (n = 0; n < [labels count]; n++) {
+        NSTextField *label = [[[NSTextField alloc] initWithFrame:NSMakeRect(0, 140 - 30 * n, 70, 17)] autorelease];
+        [label setEditable:NO];
+        [label setBordered:NO];
+        [label setDrawsBackground:NO];
+        [label setAlignment:NSRightTextAlignment];
+        [label setStringValue:[labels objectAtIndex:n]];
+        [options addSubview:label];
+    }
+
+    exportLayoutPopup = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(72, 134, 280, 26) pullsDown:NO] autorelease];
+    [exportLayoutPopup addItemsWithTitles:[AWDocxExporter layoutNames]];
+    [exportLayoutPopup selectItemAtIndex:[ud integerForKey:AW_KEY_EXPORT_LAYOUT]];
+    [options addSubview:exportLayoutPopup];
+
+    exportFontPopup = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(72, 104, 280, 26) pullsDown:NO] autorelease];
+    [exportFontPopup addItemsWithTitles:[AWDocxExporter fontNames]];
+    [exportFontPopup selectItemAtIndex:[ud integerForKey:AW_KEY_EXPORT_FONT]];
+    [options addSubview:exportFontPopup];
+
+    exportHeadingsCheck = [[[NSButton alloc] initWithFrame:NSMakeRect(72, 80, 360, 20)] autorelease];
+    [exportHeadingsCheck setButtonType:NSSwitchButton];
+    [exportHeadingsCheck setTitle:AWStr("見出しも書き出す（外すと、見出しは目印として使うだけ）")];
+    [exportHeadingsCheck setState:[ud boolForKey:AW_KEY_EXPORT_HEADINGS] ? NSOnState : NSOffState];
+    [options addSubview:exportHeadingsCheck];
+
+    exportBreakCheck = [[[NSButton alloc] initWithFrame:NSMakeRect(72, 56, 360, 20)] autorelease];
+    [exportBreakCheck setButtonType:NSSwitchButton];
+    [exportBreakCheck setTitle:AWStr("大見出し（章）の前で改ページする")];
+    [exportBreakCheck setState:[ud boolForKey:AW_KEY_EXPORT_BREAK] ? NSOnState : NSOffState];
+    [options addSubview:exportBreakCheck];
+
+    exportFullWidthCheck = [[[NSButton alloc] initWithFrame:NSMakeRect(72, 32, 360, 20)] autorelease];
+    [exportFullWidthCheck setButtonType:NSSwitchButton];
+    [exportFullWidthCheck setTitle:AWStr("半角の英数字を全角にする（縦書きで横に寝ないように）")];
+    [exportFullWidthCheck setState:[ud boolForKey:AW_KEY_EXPORT_FULLWIDTH] ? NSOnState : NSOffState];
+    [options addSubview:exportFullWidthCheck];
+
+    exportRubyCheck = [[[NSButton alloc] initWithFrame:NSMakeRect(72, 8, 360, 20)] autorelease];
+    [exportRubyCheck setButtonType:NSSwitchButton];
+    [exportRubyCheck setTitle:AWStr("《》のルビをふりがなにする（漢字《かんじ》｜親文字《おやもじ》）")];
+    [exportRubyCheck setState:[ud boolForKey:AW_KEY_EXPORT_RUBY] ? NSOnState : NSOffState];
+    [options addSubview:exportRubyCheck];
+
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    NSString *extension = (exportFormat == 2) ? @"pdf" : (exportFormat == 1) ? @"rtf" : @"docx";
+    [panel setTitle:(exportFormat == 2) ? AWStr("原稿用紙（PDF）で書き出す")
+                   : (exportFormat == 1) ? AWStr("RTF 形式で書き出す") : AWStr("Word 形式で書き出す")];
+    if (exportFormat == 2) {
+        // 原稿用紙は体裁（A4 横・20×20）・フォント（ヒラギノ明朝）・全角が決まっているので選べない
+        [exportLayoutPopup setEnabled:NO];
+        [exportFontPopup setEnabled:NO];
+        [exportFullWidthCheck setEnabled:NO];
+    }
+    [panel setRequiredFileType:extension];
+    [panel setCanSelectHiddenExtension:YES];
+    [panel setAccessoryView:options];
+
+    // 名前は原稿の名前（.txt を取ったもの）、置き場所は原稿と同じフォルダ
+    NSString *path = [[[self document] fileURL] path];
+    NSString *name = [[[self document] displayName] stringByDeletingPathExtension];
+    NSString *folder = (path != nil) ? [path stringByDeletingLastPathComponent] : nil;
+    [panel beginSheetForDirectory:folder
+                             file:[name stringByAppendingPathExtension:extension]
+                   modalForWindow:[self window]
+                    modalDelegate:self
+                   didEndSelector:@selector(exportPanelDidEnd:returnCode:contextInfo:)
+                      contextInfo:NULL];
+}
+
+- (void)exportPanelDidEnd:(NSSavePanel *)panel returnCode:(int)returnCode contextInfo:(void *)contextInfo
+{
+    int layout = [exportLayoutPopup indexOfSelectedItem];
+    int font = [exportFontPopup indexOfSelectedItem];
+    BOOL headings = ([exportHeadingsCheck state] == NSOnState);
+    BOOL chapterBreak = ([exportBreakCheck state] == NSOnState);
+    BOOL fullWidth = ([exportFullWidthCheck state] == NSOnState);
+    BOOL ruby = ([exportRubyCheck state] == NSOnState);
+    exportLayoutPopup = nil;
+    exportFontPopup = nil;
+    exportHeadingsCheck = nil;
+    exportBreakCheck = nil;
+    exportFullWidthCheck = nil;
+    exportRubyCheck = nil;
+    if (returnCode != NSOKButton) {
+        return;
+    }
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    [ud setInteger:layout forKey:AW_KEY_EXPORT_LAYOUT];
+    [ud setInteger:font forKey:AW_KEY_EXPORT_FONT];
+    [ud setBool:headings forKey:AW_KEY_EXPORT_HEADINGS];
+    [ud setBool:chapterBreak forKey:AW_KEY_EXPORT_BREAK];
+    [ud setBool:fullWidth forKey:AW_KEY_EXPORT_FULLWIDTH];
+    [ud setBool:ruby forKey:AW_KEY_EXPORT_RUBY];
+
+    [panel orderOut:nil];   // 保存の画面を先に閉じる（NSSavePanel はそれ自体がウインドウ）
+    NSString *path = [panel filename];
+    NSString *message = nil;
+    NSString *title = [[[self document] displayName] stringByDeletingPathExtension];
+    BOOL ok;
+    if (exportFormat == 2) {
+        ok = [AWGenkoView exportText:[[textView textStorage] string]
+                               title:title
+                              toPath:path
+                     includeHeadings:headings
+                        chapterBreak:chapterBreak
+                                ruby:ruby
+                               pages:NULL
+                               error:&message];
+    } else if (exportFormat == 1) {
+        ok = [AWRtfExporter exportText:[[textView textStorage] string]
+                                toPath:path
+                                layout:(AWExportLayout)layout
+                                  font:(AWExportFont)font
+                       includeHeadings:headings
+                          chapterBreak:chapterBreak
+                             fullWidth:fullWidth
+                                  ruby:ruby
+                                 error:&message];
+    } else {
+        ok = [AWDocxExporter exportText:[[textView textStorage] string]
+                                  title:title
+                                 toPath:path
+                                 layout:(AWExportLayout)layout
+                                   font:(AWExportFont)font
+                        includeHeadings:headings
+                           chapterBreak:chapterBreak
+                              fullWidth:fullWidth
+                                   ruby:ruby
+                                  error:&message];
+    }
+    if (!ok) {
+        NSBeginAlertSheet(AWStr("書き出せませんでした"), @"OK", nil, nil, [self window],
+                          nil, NULL, NULL, NULL, @"%@", (message != nil) ? message : @"");
+        return;
+    }
+    // できあがったファイルを Finder で見せるかどうか
+    NSBeginAlertSheet(AWStr("書き出しました"), @"OK", AWStr("Finder で表示"), nil, [self window],
+                      self, @selector(exportDoneSheetDidEnd:returnCode:contextInfo:), NULL,
+                      [path retain], @"%@", [path lastPathComponent]);
+}
+
+- (void)exportDoneSheetDidEnd:(NSWindow *)sheet returnCode:(int)returnCode contextInfo:(void *)contextInfo
+{
+    NSString *path = (NSString *)contextInfo;
+    if (returnCode == NSAlertAlternateReturn) {
+        [[NSWorkspace sharedWorkspace] selectFile:path inFileViewerRootedAtPath:@""];
+    }
+    [path release];
+}
+
+#pragma mark 日記モード
+
+// 日記の目次を作り、今の月だけを開いておく
+- (void)prepareDiary
+{
+    [diaryHeadings release];
+    diaryHeadings = [[AWDiary diaryHeadings] retain];
+
+    // 今の年と月だけを開き、ほかの年・月は閉じておく（見出しの経路は「2026年/11月」の形）
+    NSString *path = [[[self document] fileURL] path];
+    NSString *currentYear = [AWDiary yearTitleOfFile:path];
+    NSString *currentMonth = [AWDiary shortMonthTitleOfFile:path];
+    NSMutableArray *collapse = [NSMutableArray array];
+    NSString *year = nil;
+    unsigned int i;
+    for (i = 0; i < [diaryHeadings count]; i++) {
+        AWHeading *heading = [diaryHeadings objectAtIndex:i];
+        if ([heading level] == 1) {
+            year = [heading title];
+            if (![year isEqualToString:currentYear]) {
+                [collapse addObject:year];
+            }
+        } else if ([heading level] == 2 && year != nil) {
+            if (![year isEqualToString:currentYear] || ![[heading title] isEqualToString:currentMonth]) {
+                [collapse addObject:[NSString stringWithFormat:@"%@/%@", year, [heading title]]];
+            }
+        }
+    }
+    [outlineController addCollapsedPaths:collapse];
+    [self layoutPanes];   // カード欄を外す
+}
+
+// 見出し一覧で、今開いている日を選んだ状態にする
+- (void)selectCurrentDiaryDay
+{
+    [outlineController selectItemWithFilePath:[[[self document] fileURL] path]];
+}
+
+// 日記を開いたあと：その日の終わり（続きを書く位置）へ移る
+- (void)performInitialDiaryJump
+{
+    unsigned int length = [[textView textStorage] length];
+    [textView setSelectedRange:NSMakeRange(length, 0)];
+    [textView scrollRangeToVisible:NSMakeRange(length, 0)];
+    [[self window] makeFirstResponder:textView];
+    [self selectCurrentDiaryDay];
+}
+
+// 別の日のページに切り替える。今の日は保存してから閉じる
+- (void)showDiaryFile:(NSString *)path
+{
+    if (switchingFile) {
+        return;
+    }
+    [self exitFocusMode];   // ウインドウを閉じて切り替えることがあるので、先に集中モードを終える
+    AWDocument *current = (AWDocument *)[self document];
+    NSString *currentPath = [[[current fileURL] path] stringByStandardizingPath];
+    if ([[path stringByStandardizingPath] isEqualToString:currentPath]) {
+        [self performInitialDiaryJump];   // 同じ日：続きを書く位置へ
+        return;
+    }
+
+    // 今の日を保存する（日記は切り替えるたびに保存しておく）
+    NSError *error = nil;
+    if ([current isDocumentEdited]) {
+        if (![current saveToURL:[current fileURL] ofType:[current fileType]
+               forSaveOperation:NSSaveOperation error:&error]) {
+            if (error != nil) {
+                [current presentError:error];
+            }
+            return;
+        }
+    }
+
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    NSURL *url = [NSURL fileURLWithPath:path];
+    NSDocument *target = [controller documentForURL:url];
+    if (target != nil) {
+        // もう開いている日：そのウインドウを前に出す
+        [[[target windowControllers] lastObject] showWindow:self];
+    } else {
+        target = [controller openDocumentWithContentsOfURL:url display:NO error:&error];
+        if (target == nil) {
+            if (error != nil) {
+                [controller presentError:error];
+            }
+            return;
+        }
+        [target makeWindowControllers];
+        NSWindowController *targetController = [[target windowControllers] lastObject];
+        [[targetController window] setFrame:[[self window] frame] display:NO];   // 同じ場所・大きさに出す
+        [target showWindows];
+    }
+
+    // 今の日のウインドウを閉じる。この処理の途中で閉じると落ちるので、ひと呼吸おく
+    switchingFile = YES;
+    [current performSelector:@selector(close) withObject:nil afterDelay:0];
+}
+
+// ⌘D：今日のページを開く（まだなければ天気を聞いて作る）
+- (IBAction)insertToday:(id)sender
+{
+    [AWDiary openDiary];
+}
+
+// 下の欄の「文章｜日記」が押された。
+// 今の書類を保存してから、同じ場所に切り替え先を開き、今のウインドウを閉じる
+- (void)modeChanged:(id)sender
+{
+    int wanted = [modeControl selectedSegment];
+    [modeControl setSelectedSegment:diaryMode ? 1 : 0];   // 切り替わるまでは今の表示のまま
+    if ((wanted == 1) == diaryMode || switchingFile) {
+        return;
+    }
+    pendingMode = wanted;
+
+    AWDocument *current = (AWDocument *)[self document];
+    if (![current isDocumentEdited]) {
+        [self finishModeSwitch];
+        return;
+    }
+    if ([current fileURL] != nil) {
+        // 保存先が決まっている：そのまま保存する
+        NSError *error = nil;
+        if (![current saveToURL:[current fileURL] ofType:[current fileType]
+               forSaveOperation:NSSaveOperation error:&error]) {
+            if (error != nil) {
+                [current presentError:error];
+            }
+            return;
+        }
+        [self finishModeSwitch];
+        return;
+    }
+    // まだ保存先が無い：保存の画面を出し、保存できたら切り替える
+    [current saveDocumentWithDelegate:self
+                      didSaveSelector:@selector(document:didSaveForSwitch:contextInfo:)
+                          contextInfo:NULL];
+}
+
+- (void)document:(NSDocument *)document didSaveForSwitch:(BOOL)didSave contextInfo:(void *)contextInfo
+{
+    if (didSave) {
+        [self finishModeSwitch];
+    }
+}
+
+- (void)finishModeSwitch
+{
+    NSDocument *current = [self document];
+    NSValue *frame = [NSValue valueWithRect:[[self window] frame]];
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    NSDocument *target = nil;
+    NSError *error = nil;
+
+    if (pendingMode == 1) {
+        target = [AWDiary openDiaryWithFrame:frame];
+    } else {
+        // 前回の文章（無ければ白紙）
+        NSString *last = [[NSUserDefaults standardUserDefaults] stringForKey:AW_KEY_LAST_DOCUMENT];
+        if (last != nil && [[NSFileManager defaultManager] fileExistsAtPath:last]) {
+            NSURL *url = [NSURL fileURLWithPath:last];
+            target = [controller documentForURL:url];
+            if (target == nil) {
+                target = [controller openDocumentWithContentsOfURL:url display:NO error:&error];
+            }
+        } else {
+            target = [controller openUntitledDocumentAndDisplay:NO error:&error];
+        }
+        if (target == nil) {
+            if (error != nil) {
+                [controller presentError:error];
+            }
+            return;
+        }
+        if ([[target windowControllers] count] == 0) {
+            [target makeWindowControllers];
+        }
+        NSWindowController *targetController = [[target windowControllers] lastObject];   // 型をはっきり書く
+        [[targetController window] setFrame:[frame rectValue] display:NO];
+        [target showWindows];
+    }
+
+    if (target == nil || target == current) {
+        return;
+    }
+    // 今のウインドウを閉じる（保存は済んでいる）。この処理の途中で閉じると落ちるので、ひと呼吸おく
+    switchingFile = YES;
+    [current performSelector:@selector(close) withObject:nil afterDelay:0];
+}
+
+// このウインドウが前に来たら、次に起動したときのために「文章か日記か」と文章の場所を覚えておく
+- (void)windowDidBecomeKey:(NSNotification *)notification
+{
+    if ([notification object] != [self window]) {
+        return;   // 集中モードのウインドウ
+    }
+    if (focusWindow != nil) {
+        // 環境設定を閉じたときなどに、後ろの元のウインドウが前に来ることがある。
+        // 集中モードは終えずに、集中モードの画面を前に出し直す（終えるのは Esc・⌘⌃F・確認の画面が出るときだけ）
+        [focusWindow performSelector:@selector(makeKeyAndOrderFront:) withObject:nil afterDelay:0];
+    }
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    if (diaryMode) {
+        [ud setObject:@"diary" forKey:AW_KEY_LAST_MODE];
+    } else {
+        [ud setObject:@"writing" forKey:AW_KEY_LAST_MODE];
+        NSString *path = [[[self document] fileURL] path];
+        if (path != nil) {
+            [ud setObject:path forKey:AW_KEY_LAST_DOCUMENT];
+        }
+    }
+}
+
+#pragma mark NSSplitView の delegate
+
+// ウインドウの大きさが変わったとき：左の欄の幅はそのまま、本文欄で調整する
+- (void)splitView:(NSSplitView *)sender resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+    [self layoutPanes];
+}
+
+// 仕切りをドラッグしたとき：幅を覚えておく
+- (void)splitViewDidResizeSubviews:(NSNotification *)notification
+{
+    if (layingOut) {
+        return;
+    }
+    if (outlineVisible) {
+        outlineWidth = [outlinePane frame].size.width;
+    }
+    if (cardVisible && !diaryMode) {
+        cardWidth = [cardPane frame].size.width;
+    }
+    [self saveLayoutDefaults];
+}
+
+// 仕切りをドラッグできる範囲（左の欄が狭くなりすぎないように）
+- (float)splitView:(NSSplitView *)sender constrainMinCoordinate:(float)proposedMin ofSubviewAt:(int)offset
+{
+    NSView *left = [[sender subviews] objectAtIndex:offset];
+    return [left frame].origin.x + AW_PANE_MIN_WIDTH;
+}
+
+// 仕切りをドラッグできる範囲（右の欄が狭くなりすぎないように）
+- (float)splitView:(NSSplitView *)sender constrainMaxCoordinate:(float)proposedMax ofSubviewAt:(int)offset
+{
+    NSView *right = [[sender subviews] objectAtIndex:offset + 1];
+    float minWidth = (right == textPane) ? AW_TEXT_MIN_WIDTH : AW_PANE_MIN_WIDTH;
+    return NSMaxX([right frame]) - minWidth;
+}
+
+#pragma mark 本文
+
+// 書類の NSTextStorage を本文欄につなぐ
+- (void)attachTextStorage
+{
+    NSTextStorage *storage = [(AWDocument *)[self document] textStorage];
+    NSTimeInterval start = AWNow();
+
+    [[textView layoutManager] replaceTextStorage:storage];
+    [textView setSelectedRange:NSMakeRange(0, 0)];
+
+    // 見出し行を太字にする。以後は本文が変わるたびに、変わった行だけを直す
+    [storage setDelegate:self];
+    [storage beginEditing];
+    [self applyHeadingStyleInRange:NSMakeRange(0, [storage length])];
+    [storage endEditing];
+
+    NSLog(@"[AW] attach text view: %.3f sec", AWNow() - start);
+
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(textStorageDidChange:)
+                   name:NSTextStorageDidProcessEditingNotification
+                 object:storage];
+    [center addObserver:self
+               selector:@selector(textAttributesDidChange:)
+                   name:AWTextAttributesDidChangeNotification
+                 object:nil];
+    [center addObserver:self
+               selector:@selector(appearanceDidChange:)
+                   name:AWAppearanceDidChangeNotification
+                 object:nil];
+
+    // 日記フォルダの日のファイルなら日記モードにする
+    diaryMode = [AWDiary isDiaryFile:[[[self document] fileURL] path]];
+    [modeControl setSelectedSegment:diaryMode ? 1 : 0];
+    if (diaryMode) {
+        [self prepareDiary];
+    }
+    [self updateHeadings];
+    if (diaryMode) {
+        // ウインドウが出てから、その日の終わり（続きを書く位置）へ移る
+        [self performSelector:@selector(performInitialDiaryJump) withObject:nil afterDelay:0];
+    }
+}
+
+// 環境設定でフォントや行間が変わったら、本文全体に反映する
+- (void)textAttributesDidChange:(NSNotification *)notification
+{
+    NSTimeInterval start = AWNow();
+    NSTextStorage *storage = [textView textStorage];
+    NSDictionary *attributes = [AWDocument defaultTextAttributes];
+
+    [storage beginEditing];
+    [storage setAttributes:attributes range:NSMakeRange(0, [storage length])];
+    [storage endEditing];
+    [textView setTypingAttributes:attributes];
+    [self applyFocusLayout];   // 字の大きさで、集中モードの本文の幅が変わる
+    [textView scrollRangeToVisible:[textView selectedRange]];   // カーソルの位置を見失わないように
+
+    NSLog(@"[AW] apply font: %.3f sec", AWNow() - start);
+}
+
+// 環境設定で紙の色や余白が変わったら、本文欄に反映する（字の並べ直しはしない）
+- (void)appearanceDidChange:(NSNotification *)notification
+{
+    [textView setBackgroundColor:[AWDocument paperColor]];
+    [(AWTextView *)textView setGridColor:[AWDocument gridColor]];
+    [textView setInsertionPointColor:[AWDocument textColor]];
+    [(AWTextView *)textView setThinText:[AWDocument isNightPaper]];   // 夜は字が太って見えないように
+    [textView setSelectedTextAttributes:[NSDictionary dictionaryWithObject:[AWDocument selectionColor]
+                                                                    forKey:NSBackgroundColorAttributeName]];
+    [textView setTextContainerInset:[AWDocument textInset]];
+    [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
+    [textView setNeedsDisplay:YES];
+}
+
+// 本文が変わるたびに呼ばれる。すぐには計算せず、タイマーを仕掛け直すだけ
+- (void)textStorageDidChange:(NSNotification *)notification
+{
+    if (outlineTimer != nil) {
+        [outlineTimer invalidate];
+        [outlineTimer release];
+    }
+    outlineTimer = [[NSTimer scheduledTimerWithTimeInterval:AW_OUTLINE_DELAY
+                                                     target:self
+                                                   selector:@selector(outlineTimerFired:)
+                                                   userInfo:nil
+                                                    repeats:NO] retain];
+}
+
+- (void)outlineTimerFired:(NSTimer *)timer
+{
+    [outlineTimer release];
+    outlineTimer = nil;
+    [self updateHeadings];
+}
+
+// 見出しを探し直して一覧を更新し、全体の文字数も数え直す
+- (void)updateHeadings
+{
+    NSString *text = [[textView textStorage] string];
+
+    NSTimeInterval start = AWNow();
+    NSArray *headings = [AWOutlineParser headingsInString:text];
+    NSTimeInterval parsed = AWNow();
+    // 作り直す前の見出し（名前が変わった見出しを見つけて、カードを付け替えるため）
+    NSArray *previous = diaryMode ? nil : [[[outlineController headings] retain] autorelease];
+    // 日記では、本文の見出しの代わりに日記の目次（月と日）を一覧へ出す
+    [outlineController setHeadings:(diaryMode ? diaryHeadings : headings)];
+    NSTimeInterval shown = AWNow();
+    totalCount = [AWOutlineParser characterCountOfString:text range:NSMakeRange(0, [text length])];
+    [self updatePageTable];
+    NSTimeInterval counted = AWNow();
+
+    NSLog(@"[AW] outline: parse %.4f / list %.4f / count %.4f sec (%u headings)",
+          parsed - start, shown - parsed, counted - shown, [headings count]);
+
+    if (diaryMode) {
+        [self selectCurrentDiaryDay];
+    } else {
+        [outlineController selectHeadingAtLocation:[textView selectedRange].location];
+        // 本文で見出しの名前を打ち直したら、結びついたカードを新しい名前に付け替える
+        //（⌘Z で戻したときも、同じ仕組みで元の名前に付け替わる）
+        [cardController remapLinksFromHeadings:previous toHeadings:[outlineController headings]];
+    }
+    [self updateStatus];
+    [cardController refreshLinks];   // 本文が変わったので、カードの結びつき先を確かめ直す
+}
+
+// 下の欄の文字数を更新する
+- (void)updateStatus
+{
+    NSString *text = [[textView textStorage] string];
+    unsigned int length = [text length];
+    NSArray *headings = [outlineController headings];
+    unsigned int cursor = [textView selectedRange].location;
+    int index = [AWOutlineParser indexOfHeadingAtLocation:cursor inHeadings:headings];
+
+    NSString *section;
+    if (index < 0) {
+        section = @"-";
+    } else {
+        // 見出し行の次の行から、次の見出しの手前までを数える
+        // （見出しの位置は入力中 0.5 秒だけ古いことがあるので、本文の長さを超えないようにする）
+        // 型（AWHeading *）をはっきり書く（id のままだと location が小数と取り違えられる）
+        AWHeading *heading = [headings objectAtIndex:index];
+        unsigned int start = MIN([heading location], length);
+        start = NSMaxRange([text lineRangeForRange:NSMakeRange(start, 0)]);
+        unsigned int end = length;
+        if (index + 1 < (int)[headings count]) {
+            AWHeading *next = [headings objectAtIndex:index + 1];
+            end = MIN([next location], length);
+        }
+        unsigned int count = 0;
+        if (end > start) {
+            count = [AWOutlineParser characterCountOfString:text range:NSMakeRange(start, end - start)];
+        }
+        section = AWFormatNumber(count);
+    }
+
+    if (diaryMode) {
+        [goalBar setHidden:YES];
+        [goalLabel setHidden:YES];
+        // 1 行目の日付の見出しは数えない
+        unsigned int bodyStart = NSMaxRange([text lineRangeForRange:NSMakeRange(0, 0)]);
+        unsigned int dayCount = [AWOutlineParser characterCountOfString:text
+                                                                  range:NSMakeRange(bodyStart, length - bodyStart)];
+        [statusField setStringValue:[NSString stringWithFormat:AWStr("この日 %@字"), AWFormatNumber(dayCount)]];
+        [focusInfo setCount:dayCount];
+        return;
+    }
+    [self updateGoal];
+    [focusInfo setCount:totalCount];
+    unsigned int unchecked = [[(AWDocument *)[self document] cardStore] uncheckedCount];
+    [statusField setStringValue:[NSString stringWithFormat:AWStr("全体 %@字　／　この見出し内 %@字　／　%u / %u ページ　／　未チェック %u件"),
+                                    AWFormatNumber(totalCount), section,
+                                    [self pageAtLocation:cursor], totalPages, unchecked]];
+}
+
+// 目標字数の表示を更新する（青い線と「12,345 / 20,000字」）
+- (void)updateGoal
+{
+    AWCardStore *store = [(AWDocument *)[self document] cardStore];
+    int type = [store targetType];
+    int target = [store targetCount];
+    if (type == 0 || target <= 0) {
+        [goalBar setHidden:YES];
+        [goalLabel setHidden:YES];
+        return;
+    }
+    [goalBar setHidden:NO];
+    [goalLabel setHidden:NO];
+    double percent = 100.0 * (double)totalCount / (double)target;
+    [goalBar setDoubleValue:MIN(100.0, percent)];
+
+    NSString *text;
+    NSColor *color = [NSColor darkGrayColor];
+    if (type == 1 && (int)totalCount >= target) {
+        text = [NSString stringWithFormat:AWStr("%@字　達成！"), AWFormatNumber(totalCount)];
+        color = [NSColor colorWithCalibratedRed:0.10 green:0.55 blue:0.15 alpha:1.0];   // 緑
+    } else if (type == 2 && (int)totalCount > target) {
+        text = [NSString stringWithFormat:AWStr("%@字 オーバー"), AWFormatNumber(totalCount - target)];
+        color = [NSColor colorWithCalibratedRed:0.80 green:0.10 blue:0.10 alpha:1.0];   // 赤
+    } else {
+        text = [NSString stringWithFormat:(type == 2) ? AWStr("%@ / %@字以内") : AWStr("%@ / %@字"),
+                   AWFormatNumber(totalCount), AWFormatNumber(target)];
+    }
+    [goalLabel setStringValue:text];
+    [goalLabel setTextColor:color];
+}
+
+// 「書式 ＞ 目標字数…」：小さな画面をウインドウの上から出す（シート）
+- (IBAction)setGoal:(id)sender
+{
+    if (goalPanel != nil) {
+        return;
+    }
+    AWCardStore *store = [(AWDocument *)[self document] cardStore];
+    goalPanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 360, 150)
+                                           styleMask:NSTitledWindowMask
+                                             backing:NSBackingStoreBuffered
+                                               defer:YES];
+    NSView *content = [goalPanel contentView];
+
+    NSTextField *title = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 112, 320, 18)] autorelease];
+    [title setEditable:NO];
+    [title setBordered:NO];
+    [title setDrawsBackground:NO];
+    [title setFont:[NSFont boldSystemFontOfSize:13.0]];
+    [title setStringValue:AWStr("この原稿の目標字数")];
+    [content addSubview:title];
+
+    goalCountField = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 76, 110, 22)] autorelease];
+    [goalCountField setAlignment:NSRightTextAlignment];
+    int current = [store targetCount];
+    [goalCountField setStringValue:(current > 0) ? [NSString stringWithFormat:@"%d", current] : @"20000"];
+    [content addSubview:goalCountField];
+
+    NSTextField *unit = [[[NSTextField alloc] initWithFrame:NSMakeRect(134, 79, 20, 17)] autorelease];
+    [unit setEditable:NO];
+    [unit setBordered:NO];
+    [unit setDrawsBackground:NO];
+    [unit setStringValue:AWStr("字")];
+    [content addSubview:unit];
+
+    goalTypePopup = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(158, 73, 190, 26) pullsDown:NO] autorelease];
+    [goalTypePopup addItemsWithTitles:[NSArray arrayWithObjects:
+                                          AWStr("以上（これだけは書く）"), AWStr("以内（これを超えない）"), nil]];
+    [goalTypePopup selectItemAtIndex:([store targetType] == 2) ? 1 : 0];
+    [content addSubview:goalTypePopup];
+
+    // ボタン：目標をやめる（tag 2）・キャンセル（tag 0）・OK（tag 1）
+    const char *names[3] = { "目標をやめる", "キャンセル", "OK" };
+    int tags[3] = { 2, 0, 1 };
+    float xs[3] = { 14, 176, 266 };
+    float widths[3] = { 120, 90, 80 };
+    int i;
+    for (i = 0; i < 3; i++) {
+        NSButton *button = [[[NSButton alloc] initWithFrame:NSMakeRect(xs[i], 12, widths[i], 32)] autorelease];
+        [button setBezelStyle:NSRoundedBezelStyle];
+        [button setTitle:AWStr(names[i])];
+        [button setTag:tags[i]];
+        [button setTarget:self];
+        [button setAction:@selector(goalButtonClicked:)];
+        if (tags[i] == 1) {
+            [button setKeyEquivalent:@"\r"];   // Return で OK
+        } else if (tags[i] == 0) {
+            [button setKeyEquivalent:@"\033"]; // esc でキャンセル
+        }
+        [content addSubview:button];
+    }
+    [goalPanel setInitialFirstResponder:goalCountField];
+    [NSApp beginSheet:goalPanel modalForWindow:[self window] modalDelegate:nil didEndSelector:NULL contextInfo:NULL];
+}
+
+- (void)goalButtonClicked:(id)sender
+{
+    int tag = [sender tag];
+    AWCardStore *store = [(AWDocument *)[self document] cardStore];
+    if (tag == 1) {
+        int count = [goalCountField intValue];
+        if (count <= 0) {
+            NSBeep();   // 字数が入っていない
+            return;
+        }
+        [store setTargetType:([goalTypePopup indexOfSelectedItem] == 1) ? 2 : 1 count:count];
+    } else if (tag == 2) {
+        [store setTargetType:0 count:0];
+    }
+    [NSApp endSheet:goalPanel];
+    [goalPanel orderOut:nil];
+    [goalPanel release];
+    goalPanel = nil;
+    if (tag != 0) {
+        [(AWDocument *)[self document] cardsDidChange];   // .cards に保存する（まだ保存していない原稿は、保存するときに）
+        [self updateStatus];
+    }
+}
+
+// ページ番号の表を作る。段落（改行から改行まで）ごとに、40 字で折り返したら何行になるかを数えて積み上げる。
+// 空の行も 1 行。見出しの更新と同じとき（打つのが止まって 0.5 秒後）だけ作る
+- (void)updatePageTable
+{
+    NSString *text = [[textView textStorage] string];
+    unsigned int length = [text length];
+    if (pageTable == nil) {
+        pageTable = [[NSMutableData alloc] init];
+    }
+    [pageTable setLength:0];
+    unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
+    unsigned int lines = 0;
+    while (lineEnd < length) {
+        [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(lineEnd, 0)];
+        AWPageEntry entry;
+        entry.start = lineStart;
+        entry.linesBefore = lines;
+        [pageTable appendBytes:&entry length:sizeof(entry)];
+        unsigned int chars = contentsEnd - lineStart;
+        lines += (chars == 0) ? 1 : (chars + AW_PAGE_CHARS - 1) / AW_PAGE_CHARS;
+    }
+    totalPages = MAX(1, (lines + AW_PAGE_LINES - 1) / AW_PAGE_LINES);
+}
+
+// 位置 location が何ページ目か（1 から）
+- (unsigned int)pageAtLocation:(unsigned int)location
+{
+    unsigned int count = [pageTable length] / sizeof(AWPageEntry);
+    if (count == 0) {
+        return 1;
+    }
+    const AWPageEntry *entries = (const AWPageEntry *)[pageTable bytes];
+    // location を含む段落を、半分ずつ絞り込んで探す
+    unsigned int low = 0, high = count - 1;
+    while (low < high) {
+        unsigned int mid = (low + high + 1) / 2;
+        if (entries[mid].start <= location) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    unsigned int offset = (location > entries[low].start) ? location - entries[low].start : 0;
+    unsigned int line = entries[low].linesBefore + offset / AW_PAGE_CHARS;
+    return MIN(totalPages, line / AW_PAGE_LINES + 1);
+}
+
+// カーソルが動いたら、一覧の選択と下の欄を更新する
+- (void)textViewDidChangeSelection:(NSNotification *)notification
+{
+    if (!diaryMode) {
+        [outlineController selectHeadingAtLocation:[textView selectedRange].location];
+    }
+    [self updateStatus];
+}
+
+#pragma mark 見出し・カードからのジャンプ
+
+- (void)outlineController:(AWOutlineController *)controller
+         didChooseHeading:(AWHeading *)heading
+                focusText:(BOOL)focusText
+{
+    if ([heading filePath] != nil) {
+        // 日記の日：クリックしたときだけ、その日のページに切り替える
+        // （矢印キーで通り過ぎただけでは切り替えない。月の見出しは開閉だけ）
+        if (focusText && [[heading filePath] length] > 0) {
+            [self showDiaryFile:[heading filePath]];
+        }
+        return;
+    }
+    [self jumpToRange:NSMakeRange([heading location], 0) lineAtTop:YES];
+    if (focusText) {
+        [[self window] makeFirstResponder:textView];
+    }
+}
+
+// range を選択してスクロールする。
+// lineAtTop が YES ならその行を本文欄のいちばん上に、NO なら上から 3 分の 1 あたりに置く
+// （カードから飛んだときは、前後の文章も見えるようにするため）
+- (void)jumpToRange:(NSRange)range lineAtTop:(BOOL)lineAtTop
+{
+    NSTimeInterval start = AWNow();
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    unsigned int length = [[textView textStorage] length];
+    unsigned int location = MIN(range.location, length);
+    unsigned int selLength = MIN(range.length, length - location);
+
+    [textView setSelectedRange:NSMakeRange(location, selLength)];
+
+    unsigned int glyphCount = [layoutManager numberOfGlyphs];
+    float y = 0;
+    if (glyphCount > 0) {
+        NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(location, 0)
+                                               actualCharacterRange:NULL];
+        unsigned int glyph = MIN(glyphs.location, glyphCount - 1);
+        NSRect line = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+        y = line.origin.y + [textView textContainerOrigin].y - 4.0;
+        if (!lineAtTop) {
+            y -= NSHeight([textView visibleRect]) / 3.0;
+        }
+        if (y < 0) {
+            y = 0;
+        }
+    }
+    [textView scrollPoint:NSMakePoint(0, y)];
+
+    NSLog(@"[AW] jump: %.4f sec", AWNow() - start);
+}
+
+#pragma mark カード欄からの問い合わせ（AWCardController の delegate）
+
+- (NSString *)cardControllerText:(AWCardController *)controller
+{
+    return [[textView textStorage] string];
+}
+
+- (NSArray *)cardControllerHeadings:(AWCardController *)controller
+{
+    return [outlineController headings];
+}
+
+- (NSRange)cardControllerSelection:(AWCardController *)controller
+{
+    return [textView selectedRange];
+}
+
+// カードの結びつき先へ飛び、本文に入力を移す
+- (void)cardController:(AWCardController *)controller jumpToRange:(NSRange)range
+{
+    [self jumpToRange:range lineAtTop:NO];
+    [[self window] makeFirstResponder:textView];
+}
+
+- (void)cardControllerDidChangeCards:(AWCardController *)controller
+{
+    [self updateStatus];   // 「未チェック ○件」を更新する
+}
+
+#pragma mark ウインドウ
+
+- (NSUndoManager *)windowWillReturnUndoManager:(NSWindow *)window
+{
+    return [[self document] undoManager];
+}
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+    if ([notification object] != [self window]) {
+        return;   // 集中モードのウインドウ（閉じずに隠すだけなので、ふつうは来ない）
+    }
+    [self exitFocusMode];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [outlineTimer invalidate];
+    [outlineTimer release];
+    outlineTimer = nil;
+    [outlineController detach];
+    [cardController flushPendingSave];
+    [cardController detach];
+    [splitView setDelegate:nil];
+    [textView setDelegate:nil];
+
+    // 書類の本文とのつながりを切る（書類より先にウインドウが消えるため）
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    if ([[layoutManager textStorage] delegate] == self) {
+        [[layoutManager textStorage] setDelegate:nil];
+    }
+    [[layoutManager textStorage] removeLayoutManager:layoutManager];
+}
+
+#pragma mark 集中モード
+
+- (BOOL)isInFocusMode
+{
+    return focusWindow != nil;
+}
+
+- (IBAction)toggleFocusMode:(id)sender
+{
+    if (focusWindow != nil) {
+        [self exitFocusMode];
+    } else {
+        [self enterFocusMode];
+    }
+}
+
+// 本文欄を、画面いっぱいのウインドウに移す
+- (void)enterFocusMode
+{
+    if (focusWindow != nil || [[self window] attachedSheet] != nil) {
+        return;
+    }
+    NSRange selection = [textView selectedRange];
+    NSScreen *screen = [[self window] screen];
+    if (screen == nil) {
+        screen = [NSScreen mainScreen];
+    }
+    NSRect frame = [screen frame];
+
+    focusWindow = [[AWFocusWindow alloc] initWithScreen:screen];
+    [focusWindow setDelegate:self];   // 取り消し（⌘Z）の記録を書類のものにするため
+    [focusWindow setBackgroundColor:[AWDocument paperColor]];
+    NSView *content = [focusWindow contentView];
+
+    // 上の帯（字数・時計・電池）
+    focusInfo = [[AWFocusInfoView alloc] initWithFrame:NSMakeRect(0, frame.size.height - AW_FOCUS_INFO_HEIGHT,
+                                                                  frame.size.width, AW_FOCUS_INFO_HEIGHT)];
+    [content addSubview:focusInfo];
+    [focusInfo release];   // content が持つ
+    [self updateStatus];   // 字数を入れる
+
+    // 本文欄（textPane は retain してあるので、外しても消えない）
+    [textPane removeFromSuperview];
+    [textPane setFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height - AW_FOCUS_INFO_HEIGHT)];
+    [content addSubview:textPane];
+    [self applyFocusLayout];
+
+    [AWFocusWindow hideMenuBar];
+    [focusWindow makeKeyAndOrderFront:nil];
+    [focusWindow makeFirstResponder:textView];
+    [textView setSelectedRange:selection];
+    [textView scrollRangeToVisible:selection];
+    [NSCursor setHiddenUntilMouseMoves:YES];
+
+    // 元のウインドウに確認の画面（保存するか など）が出るときは、見えるように集中モードを終える
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+                                             selector:@selector(sheetWillBegin:)
+                                                 name:NSWindowWillBeginSheetNotification
+                                               object:[self window]];
+}
+
+// 本文欄を元のウインドウに戻す
+- (void)exitFocusMode
+{
+    if (focusWindow == nil) {
+        return;
+    }
+    NSRange selection = [textView selectedRange];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self
+                                                    name:NSWindowWillBeginSheetNotification
+                                                  object:[self window]];
+    [AWFocusWindow showMenuBar];
+
+    [focusInfo removeFromSuperview];   // 時計のタイマーも止まる
+    focusInfo = nil;
+    [textPane removeFromSuperview];
+    [textView setTextContainerInset:[AWDocument textInset]];
+
+    AWFocusWindow *old = focusWindow;
+    focusWindow = nil;   // これで layoutPanes が本文欄を元に並べ直す
+    [NSObject cancelPreviousPerformRequestsWithTarget:old];   // 「前に出し直す」の予約が残っていれば取り消す
+    [old orderOut:nil];
+    [old setDelegate:nil];
+    [old release];
+
+    [self layoutPanes];
+    [[self window] makeKeyAndOrderFront:nil];
+    [[self window] makeFirstResponder:textView];
+    [textView setSelectedRange:selection];
+    [textView scrollRangeToVisible:selection];
+}
+
+// 集中モードの本文の並べ方：字の大きさで決めた幅の段を、画面の真ん中に置く
+- (void)applyFocusLayout
+{
+    if (focusWindow == nil) {
+        return;
+    }
+    [focusWindow setBackgroundColor:[AWDocument paperColor]];
+    NSFont *font = [[AWDocument defaultTextAttributes] objectForKey:NSFontAttributeName];
+    float size = (font != nil) ? [font pointSize] : 14.0;
+    NSNumber *kern = [[AWDocument defaultTextAttributes] objectForKey:NSKernAttributeName];   // 字間（0 なら無い）
+    if (kern != nil) {
+        size += [kern floatValue];
+    }
+    float column = size * AW_FOCUS_COLUMN_CHARS + 10;
+    float width = [textPane frame].size.width - [NSScroller scrollerWidth];
+    float side = MAX(20.0, floor((width - column) / 2));
+    [textView setTextContainerInset:NSMakeSize(side, 48)];
+    [textView setNeedsDisplay:YES];
+}
+
+- (void)sheetWillBegin:(NSNotification *)notification
+{
+    [self exitFocusMode];
+}
+
+@end

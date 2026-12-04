@@ -1,0 +1,40 @@
+# LightWriter
+
+A lightweight long-form text editor for PowerPC Macs (Mac OS X 10.4 Tiger and later).
+PowerPC の古い Mac でも快適に動く、長文（報告書・企画書・小説・日記）向けのテキストエディタです。
+
+![icon](resources/icon_1024.png)
+
+## Features / 主な機能
+
+- Plain UTF-8 `.txt` documents. Lines starting with `#`, `##`, `###` are headings.
+  本文はふつうのテキストファイル。`#` で始まる行が見出しになり、左の一覧から飛べます。
+- Sticky-note cards linked to places in the text (saved as `name.txt.cards`).
+  原稿全体で使う付箋（カード）。本文の場所に結びつけて、クリックで飛べます。
+- Diary mode (one file per day), focus mode (full screen, clock and battery), night colors,
+  faint manuscript-paper grid. 日記モード、集中モード、夜の配色、原稿用紙のマス目。
+- Export: Word (.docx, vertical writing), RTF (for Word 2004), 400-character manuscript-paper PDF,
+  with Aozora-style ruby (`漢字《かんじ》`). 縦書きの Word・RTF・原稿用紙 PDF に書き出し（ルビ対応）。
+- Automatic backups (every 3 minutes, 5 generations). 3 分ごとの自動バックアップ。
+
+## Requirements / 動作環境
+
+Mac OS X 10.4 Tiger – macOS 10.14 Mojave (PowerPC G4/G5, Intel). Universal Binary (ppc + i386).
+Does not run on Catalina or later.
+
+## Building / ビルド
+
+Built on Tiger with Xcode 2.5 (`/usr/bin/gcc-4.0`, `MacOSX10.4u.sdk`). No Xcode project or nib files;
+the whole UI is built in code.
+
+```sh
+make        # build/LightWriter.app
+make run    # build and launch
+make dist   # build/LightWriter-0.1.dmg
+```
+
+See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).
+
+## License / ご注意
+
+Freeware. Provided as-is, with no support. フリーウェアです。現状のまま提供し、サポートはいたしません。
