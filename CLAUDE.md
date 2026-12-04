@@ -301,6 +301,7 @@ PPC_edit/
     AWPaneHeader.h/.m      ← 見出し一覧・カード欄の上の細い帯（題名と「追加＋」）
     AWFocusWindow.h/.m     ← 集中モードの画面いっぱいのウインドウと、上の帯（字数・時計・電池）
     AWTextView.h/.m        ← 本文欄（NSTextView に、後ろに薄く敷く原稿用紙のマス目を足したもの）
+    AWMiniMapView.h/.m     ← 本文の右の「全体の縮小図」（段落の帯と見出しの線。クリックで飛ぶ）
     AWDiary.h/.m           ← 日記モードの決まり（日記フォルダ／1 日 1 ファイル／今日のページ）
     AWBackup.h/.m          ← 自動バックアップ（3 分ごと・日付つき 5 世代・もう 1 か所）
     AWDocxExporter.h/.m    ← Word（.docx）書き出し（独立クラス。A4 縦書き／文庫風／A4 横書き）

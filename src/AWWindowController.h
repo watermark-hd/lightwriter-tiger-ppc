@@ -13,13 +13,19 @@
 @class AWCardController;
 @class AWFocusWindow;
 @class AWFocusInfoView;
+@class AWMiniMapView;
 
 @interface AWWindowController : NSWindowController
 {
     NSSplitView *splitView;
     NSView *outlinePane;      // 見出し一覧（隠すときに外すので retain しておく）
     NSView *cardPane;         // カード欄（中身は AWCardController が作る）
-    NSView *textPane;         // 本文欄のスクロールビュー
+    NSView *textPane;         // 本文欄（スクロールする本文と、右の全体の縮小図を並べた入れ物）
+    NSScrollView *textScroll; // 本文のスクロールビュー（textPane が持っているので retain しない）
+    AWMiniMapView *miniMap;   // 全体の縮小図（textPane が持っているので retain しない）
+    NSButton *miniMapButton;  // タイトルバーの右の「全体」ボタン（ウインドウの枠が持っている）
+    BOOL miniMapVisible;      // 縮小図を出すなら YES
+    NSMutableData *miniMapEntries;   // 縮小図に渡す段落の情報（ページ数の表と一緒に作る）
     NSTextView *textView;     // 本文欄（スクロールビューが持っているので retain しない）
     NSTextField *statusField; // 下の欄の文字
     NSButton *outlineToggle;  // 下の欄の「見出し」ボタン（押すと見出し一覧の表示／非表示）
@@ -70,6 +76,8 @@
 // メニューから呼ばれる
 - (IBAction)toggleOutlinePane:(id)sender;
 - (IBAction)toggleCardPane:(id)sender;
+// 「表示 ＞ 全体の縮小図」。本文の右の縮小図を表示／隠す
+- (IBAction)toggleMiniMap:(id)sender;
 
 // 「書式」メニューから呼ばれる。カーソルのある行を見出しにする（sender の tag が階層 1〜3、0 なら見出しをやめる）
 - (IBAction)setHeadingLevel:(id)sender;
