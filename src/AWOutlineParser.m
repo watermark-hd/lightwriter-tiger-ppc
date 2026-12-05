@@ -2,6 +2,7 @@
 
 #import "AWOutlineParser.h"
 #import "AWHeading.h"
+#import "AWCommon.h"
 
 #define AW_CHAR_BLACK_SQUARE  0x25A0   // ■
 #define AW_CHAR_WHITE_SQUARE  0x25A1   // □
@@ -143,7 +144,8 @@
 
     while (low <= high) {
         int mid = (low + high) / 2;
-        if ([[headings objectAtIndex:mid] location] <= location) {
+        AWHeading *heading = [headings objectAtIndex:mid];   // 型を書く（id のままだと NSTextTab の location と取り違える）
+        if ([heading location] <= location) {
             found = mid;
             low = mid + 1;
         } else {
@@ -181,6 +183,59 @@
         pos += n;
     }
     return count;
+}
+
++ (unsigned int)wordCountOfString:(NSString *)text range:(NSRange)range
+{
+    unichar buffer[4096];
+    unsigned int count = 0;
+    unsigned int pos = range.location;
+    unsigned int end = NSMaxRange(range);
+    BOOL inWord = NO;       // まとまりの途中か
+    BOOL hasLetter = NO;    // 今のまとまりに英字か数字があるか
+
+    while (pos < end) {
+        unsigned int n = end - pos;
+        unsigned int i;
+        if (n > 4096) {
+            n = 4096;
+        }
+        [text getCharacters:buffer range:NSMakeRange(pos, n)];
+        for (i = 0; i < n; i++) {
+            unichar c = buffer[i];
+            BOOL space = (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x3000 || c == 0x00A0);
+            BOOL eastAsian = (c >= 0x3040 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF);   // かな・漢字
+            if (space || eastAsian) {
+                if (inWord && hasLetter) {
+                    count++;   // まとまりが終わった
+                }
+                inWord = NO;
+                hasLetter = NO;
+                if (eastAsian) {
+                    count++;   // 日本語の字は 1 字で 1 語
+                }
+                continue;
+            }
+            inWord = YES;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                || (c >= 0x00C0 && c < 0x2000) || (c >= 0xFF10 && c <= 0xFF5A)) {
+                hasLetter = YES;   // 英字・数字（アクセントつきの字や全角の英数字も）
+            }
+        }
+        pos += n;
+    }
+    if (inWord && hasLetter) {
+        count++;
+    }
+    return count;
+}
+
++ (unsigned int)countOfString:(NSString *)text range:(NSRange)range
+{
+    if (AWIsJapanese()) {
+        return [self characterCountOfString:text range:range];
+    }
+    return [self wordCountOfString:text range:range];
 }
 
 @end

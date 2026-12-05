@@ -1,4 +1,4 @@
-LightWriter 0.2
+LightWriter 0.3
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
@@ -18,6 +18,7 @@ LightWriter 0.2
   ・行の頭に「#」「##」「###」をつけた行が見出しになります（「書式」メニューでもつけられます）。
   ・カード（付箋）は「原稿名.txt.cards」という別のファイルに保存されます。
   ・表示は Mac の言語の設定で、日本語か英語に自動で切り替わります。
+    英語の表示では、字数の代わりに単語数を数え、ページは 250 語で 1 ページと数えます。
 
 ■ 便利な機能
   ・縦書きで読む（「表示」メニュー、⌘⌃T）
@@ -27,6 +28,9 @@ LightWriter 0.2
     本文だけを画面いっぱいに出します。Esc で戻ります。
   ・書き出し（「ファイル」メニュー）
     Word（.docx）・RTF・原稿用紙（PDF）に書き出せます。縦書き・ルビにも対応しています。
+  ・スペルチェック（「編集」→「スペル」）
+    英単語のつづりの間違いに赤い下線を引きます。日本語の表示では最初は切ってあり、
+    「入力中にスペルチェック」で入れられます。
 
 ■ 日記
   ・「ファイル」→「日記を開く」で、日記のフォルダを選ぶと始まります。
@@ -40,7 +44,7 @@ LightWriter 0.2
 
 ----------------------------------------------------------------
 
-LightWriter 0.2
+LightWriter 0.3
 ===============
 
 A lightweight long-form text editor for old and new Macs.
@@ -56,6 +60,8 @@ sticky-note cards in the middle, and your text on the right.
   Drag LightWriter.app into your Applications folder.
   If the Mac refuses to open it the first time, Control-click the app and choose "Open".
   The menus are in English or Japanese, following your Mac's language setting.
+  In English, LightWriter counts words (250 words per page) and checks spelling as you type
+  (Edit > Spelling). The default font is Palatino; change it in Preferences.
 
 - How it works
   Documents are plain UTF-8 .txt files, so any other editor can open them.
@@ -68,6 +74,7 @@ sticky-note cards in the middle, and your text on the right.
 
 - Useful features
   Focus Mode (View menu, Cmd-Ctrl-F): only your text, full screen. Esc to return.
+  Word Target (Format menu): set a goal for this document and watch the progress bar.
   Export (File menu): Word (.docx), RTF, and Japanese genko paper (PDF).
   Read Vertically (View menu, Cmd-Ctrl-T) and ruby (furigana) are for Japanese text.
 

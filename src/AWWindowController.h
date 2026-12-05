@@ -91,6 +91,9 @@
 
 // 「表示 ＞ 集中モード」。画面いっぱいに本文だけを出す／元に戻す（Esc でも戻る）
 - (IBAction)toggleFocusMode:(id)sender;
+
+// 「編集 ＞ スペル ＞ 入力中にスペルチェック」。オン・オフを切り替えて覚えておく
+- (IBAction)toggleSpellChecking:(id)sender;
 - (BOOL)isInFocusMode;
 
 // 「表示 ＞ 縦書きで読む」。本文欄の場所に、文庫本のような縦書きのページを出す／横書きに戻る（Esc でも戻る）

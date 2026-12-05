@@ -126,6 +126,12 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     [item setTag:7];
     AWAddItem(findMenu, "選択部分へスクロール", @selector(centerSelectionInVisibleArea:), @"j");
 
+    // スペル（NSTextView 標準のスペルチェック。「入力中に〜」だけは設定を覚えるため自前の処理）
+    NSMenu *spellMenu = AWAddSubmenu(editMenu, AWStr("スペル"));
+    AWAddItem(spellMenu, "スペル…", @selector(showGuessPanel:), @":");
+    AWAddItem(spellMenu, "スペルチェック", @selector(checkSpelling:), @";");
+    AWAddItem(spellMenu, "入力中にスペルチェック", @selector(toggleSpellChecking:), @"");
+
     [editMenu addItem:[NSMenuItem separatorItem]];
     item = AWAddItem(editMenu, "特殊文字…", @selector(orderFrontCharacterPalette:), @"t");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];

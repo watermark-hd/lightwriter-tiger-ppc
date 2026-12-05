@@ -26,7 +26,8 @@ or grab `LightWriter-<version>.zip` from [Releases](https://github.com/watermark
 - Automatic backups (every 3 minutes, 5 generations). 3 分ごとの自動バックアップ。
 - Read Vertically: the whole manuscript as paperback-style vertical pages. 縦書きで読む（文庫本風）。
 - English and Japanese menus, chosen automatically from the Mac's language setting.
-  表示は Mac の言語の設定で日本語／英語に自動で切り替わります。
+  In English: word count, 250 words per page, Palatino, and spell checking as you type.
+  表示は Mac の言語の設定で日本語／英語に自動で切り替わります（英語では単語数・スペルチェック）。
 
 ## Requirements / 動作環境
 
@@ -41,7 +42,7 @@ the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make dist   # build/LightWriter-0.2.dmg
+make dist   # build/LightWriter-0.3.dmg
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).

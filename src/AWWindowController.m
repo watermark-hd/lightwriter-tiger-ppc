@@ -24,11 +24,13 @@
 // ページ番号の数え方（1 行 40 字、30 行で 1 ページ。A4 の書類・応募原稿でよく使う形）
 #define AW_PAGE_CHARS      40
 #define AW_PAGE_LINES      30
+// 英語の表示では、英米の原稿でふつうの「250 語で 1 ページ」で数える
+#define AW_PAGE_WORDS      250
 
 // ページ番号の表の 1 段落分
 typedef struct {
     unsigned int start;       // 段落の始まりの位置
-    unsigned int linesBefore; // それより前の行数
+    unsigned int linesBefore; // それより前の行数（英語の表示では、それより前の単語数）
 } AWPageEntry;
 
 // 集中モードで本文を並べる幅（字数）。原稿用紙の 1 行より少し長め
@@ -358,11 +360,12 @@ static NSString *AWFormatNumber(unsigned int n)
                                                                     forKey:NSBackgroundColorAttributeName]];
 
     // 書式なしテキストとして使う。日本語の長文で邪魔になる自動機能はオフ
+    // （入力中のスペルチェックは「編集 ＞ スペル」で切り替える。英語の表示では最初からオン）
     [textView setRichText:NO];
     [textView setImportsGraphics:NO];
     [textView setUsesFontPanel:NO];
     [textView setUsesRuler:NO];
-    [textView setContinuousSpellCheckingEnabled:NO];
+    [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];
     [textView setAllowsUndo:YES];
     [textView setUsesFindPanel:YES];
     [textView setTypingAttributes:[AWDocument defaultTextAttributes]];
@@ -539,6 +542,10 @@ static NSString *AWFormatNumber(unsigned int n)
     if (action == @selector(toggleFocusMode:)) {
         [item setTitle:(focusWindow != nil) ? AWStr("集中モードを終える") : AWStr("集中モード")];
         return readingView == nil;   // 縦書きで読んでいる間は使わない
+    }
+    if (action == @selector(toggleSpellChecking:)) {
+        [item setState:[AWDocument spellCheckEnabled] ? NSOnState : NSOffState];
+        return YES;
     }
     if (action == @selector(toggleVerticalReading:)) {
         [item setTitle:(readingView != nil) ? AWStr("横書きに戻る") : AWStr("縦書きで読む")];
@@ -1354,6 +1361,7 @@ static NSString *AWHeadingMark(int level)
     [textView setSelectedTextAttributes:[NSDictionary dictionaryWithObject:[AWDocument selectionColor]
                                                                     forKey:NSBackgroundColorAttributeName]];
     [textView setTextContainerInset:[AWDocument textInset]];
+    [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
     [textView setNeedsDisplay:YES];
     if (readingView != nil) {
@@ -1400,7 +1408,7 @@ static NSString *AWHeadingMark(int level)
     // 日記では、本文の見出しの代わりに日記の目次（月と日）を一覧へ出す
     [outlineController setHeadings:(diaryMode ? diaryHeadings : headings)];
     NSTimeInterval shown = AWNow();
-    totalCount = [AWOutlineParser characterCountOfString:text range:NSMakeRange(0, [text length])];
+    totalCount = [AWOutlineParser countOfString:text range:NSMakeRange(0, [text length])];
     [self updatePageTable];
     NSTimeInterval counted = AWNow();
 
@@ -1445,7 +1453,7 @@ static NSString *AWHeadingMark(int level)
         }
         unsigned int count = 0;
         if (end > start) {
-            count = [AWOutlineParser characterCountOfString:text range:NSMakeRange(start, end - start)];
+            count = [AWOutlineParser countOfString:text range:NSMakeRange(start, end - start)];
         }
         section = AWFormatNumber(count);
     }
@@ -1455,7 +1463,7 @@ static NSString *AWHeadingMark(int level)
         [goalLabel setHidden:YES];
         // 1 行目の日付の見出しは数えない
         unsigned int bodyStart = NSMaxRange([text lineRangeForRange:NSMakeRange(0, 0)]);
-        unsigned int dayCount = [AWOutlineParser characterCountOfString:text
+        unsigned int dayCount = [AWOutlineParser countOfString:text
                                                                   range:NSMakeRange(bodyStart, length - bodyStart)];
         [statusField setStringValue:[NSString stringWithFormat:AWStr("この日 %@字"), AWFormatNumber(dayCount)]];
         [focusInfo setCount:dayCount];
@@ -1601,16 +1609,26 @@ static NSString *AWHeadingMark(int level)
     [pageTable setLength:0];
     unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
     unsigned int lines = 0;
+    BOOL japanese = AWIsJapanese();
     while (lineEnd < length) {
         [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(lineEnd, 0)];
         AWPageEntry entry;
         entry.start = lineStart;
         entry.linesBefore = lines;
         [pageTable appendBytes:&entry length:sizeof(entry)];
-        unsigned int chars = contentsEnd - lineStart;
-        lines += (chars == 0) ? 1 : (chars + AW_PAGE_CHARS - 1) / AW_PAGE_CHARS;
+        if (japanese) {
+            unsigned int chars = contentsEnd - lineStart;
+            lines += (chars == 0) ? 1 : (chars + AW_PAGE_CHARS - 1) / AW_PAGE_CHARS;
+        } else {
+            // 英語：行ではなく単語の数をためていく
+            lines += [AWOutlineParser wordCountOfString:text range:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        }
     }
-    totalPages = MAX(1, (lines + AW_PAGE_LINES - 1) / AW_PAGE_LINES);
+    if (japanese) {
+        totalPages = MAX(1, (lines + AW_PAGE_LINES - 1) / AW_PAGE_LINES);
+    } else {
+        totalPages = MAX(1, (lines + AW_PAGE_WORDS - 1) / AW_PAGE_WORDS);
+    }
 }
 
 // 位置 location が何ページ目か（1 から）
@@ -1632,6 +1650,16 @@ static NSString *AWHeadingMark(int level)
         }
     }
     unsigned int offset = (location > entries[low].start) ? location - entries[low].start : 0;
+    if (!AWIsJapanese()) {
+        // 英語：その段落の頭から location までの単語も足す
+        NSString *text = [[textView textStorage] string];
+        unsigned int end = MIN(location, [text length]);
+        unsigned int words = entries[low].linesBefore;
+        if (end > entries[low].start) {
+            words += [AWOutlineParser wordCountOfString:text range:NSMakeRange(entries[low].start, end - entries[low].start)];
+        }
+        return MIN(totalPages, words / AW_PAGE_WORDS + 1);
+    }
     unsigned int line = entries[low].linesBefore + offset / AW_PAGE_CHARS;
     return MIN(totalPages, line / AW_PAGE_LINES + 1);
 }
@@ -1763,6 +1791,17 @@ static NSString *AWHeadingMark(int level)
         [[layoutManager textStorage] setDelegate:nil];
     }
     [[layoutManager textStorage] removeLayoutManager:layoutManager];
+}
+
+#pragma mark スペルチェック
+
+// 「編集 ＞ スペル ＞ 入力中にスペルチェック」。設定を覚えて、開いているすべてのウインドウに反映する
+- (IBAction)toggleSpellChecking:(id)sender
+{
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    [ud setBool:![AWDocument spellCheckEnabled] forKey:AW_KEY_SPELL_CHECK];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center postNotificationName:AWAppearanceDidChangeNotification object:nil];
 }
 
 #pragma mark 縦書きで読む

@@ -24,14 +24,16 @@ static NSDictionary *sTextAttributes = nil;
 + (void)initialize
 {
     // 設定の初期値：ヒラギノ明朝 Pro W3、14pt、行間 8pt、白い紙、余白ふつう、バックアップは 3 分ごと
+    // 英語の表示では、英字がきれいな Palatino（Tiger から入っている本向けの書体）にする
     NSDictionary *defaults = [NSDictionary dictionaryWithObjectsAndKeys:
-                                 @"HiraMinPro-W3", AW_KEY_FONT_NAME,
+                                 AWIsJapanese() ? @"HiraMinPro-W3" : @"Palatino-Roman", AW_KEY_FONT_NAME,
                                  [NSNumber numberWithFloat:14.0], AW_KEY_FONT_SIZE,
                                  [NSNumber numberWithFloat:8.0], AW_KEY_LINE_SPACING,
                                  [NSNumber numberWithFloat:0.0], AW_KEY_LETTER_SPACING,
                                  [NSNumber numberWithInt:0], AW_KEY_PAPER_COLOR,
                                  [NSNumber numberWithInt:1], AW_KEY_TEXT_MARGIN,
                                  [NSNumber numberWithInt:0], AW_KEY_GRID_LINES,
+                                 [NSNumber numberWithBool:!AWIsJapanese()], AW_KEY_SPELL_CHECK,
                                  [NSNumber numberWithInt:180], AW_KEY_BACKUP_INTERVAL,
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
@@ -49,6 +51,11 @@ static NSDictionary *sTextAttributes = nil;
     default:
         return [NSColor colorWithCalibratedRed:0.990 green:0.975 blue:0.930 alpha:1.0];   // 生成り（紙の色）
     }
+}
+
++ (BOOL)spellCheckEnabled
+{
+    return [[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_SPELL_CHECK];
 }
 
 + (BOOL)isNightPaper

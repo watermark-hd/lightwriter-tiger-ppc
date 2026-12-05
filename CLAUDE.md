@@ -99,6 +99,8 @@ LightWriter.app/
 - 英語は日本語より長いので、ラベルやボタンの幅が足りるか、英語で起動して確かめる
   （`defaults write org.lightwriter.LightWriter AppleLanguages "(English)"` で起動し、確認後に `defaults delete` で戻す）。
 - 日本語だけの決まり（月の名前など）は `AWIsJapanese()` で分ける。
+- 数え方も言語で変える（2026-12-05）：日本語は字数・A4 40 字×30 行で 1 ページ、英語は単語数・250 語で 1 ページ。
+  数えるときは `[AWOutlineParser countOfString:range:]` を使う。英語の最初のフォントは Palatino、入力中のスペルチェックはオン。
 
 ---
 
