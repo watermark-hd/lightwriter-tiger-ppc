@@ -4,12 +4,15 @@
 
 @interface AWTextView (Private)
 - (void)drawGridInRect:(NSRect)rect;
+- (void)updatePaper;
+- (void)redrawThinText;
 @end
 
 @implementation AWTextView
 
 - (void)dealloc
 {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [gridColor release];
     [super dealloc];
 }
@@ -19,8 +22,8 @@
     [color retain];
     [gridColor release];
     gridColor = color;
-    // マス目があるときは、背景（紙の色）もこの部品で描く（NSTextView に塗らせるとマス目が消えるため）
-    [self setDrawsBackground:(gridColor == nil)];
+    usesPaper = YES;
+    [self updatePaper];
     [self setNeedsDisplay:YES];
 }
 
@@ -28,30 +31,71 @@
 {
     if (thinText != flag) {
         thinText = flag;
+        [self updatePaper];
         [self setNeedsDisplay:YES];
     }
 }
 
-// 背景を自分で塗るときも「すき間なく塗る部品」と伝え、後ろの部品を描かせない（そのほうが速い）
+// ウインドウに置かれたとき（開いたとき・集中モードへ移ったとき）。
+// ウインドウが出てすぐの 1 回目の描画だけは、細く描いても太く出てしまう（Tiger で 2026-12-05 に確かめた。
+// 2 回目からは細く出る）ので、少し待ってから全体を描き直す
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    if ([self window] != nil) {
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(redrawThinText) object:nil];
+        [self performSelector:@selector(redrawThinText) withObject:nil afterDelay:0.3];
+    }
+}
+
+- (void)redrawThinText
+{
+    if (thinText) {
+        [self setNeedsDisplay:YES];
+    }
+}
+
+// 紙の色を誰が塗るか決める。マス目があるときや、字を細く描くときは、この部品が自分で塗る。
+// （NSTextView に塗らせるとマス目が消える。また NSTextView は、背景を塗るときは「なめらか表示」を
+//   自分で入れ直してしまうらしく、夜に字が太って見えた（2026-12-05、字のふちの色づきで確かめた））
+- (void)updatePaper
+{
+    if (usesPaper) {
+        [self setDrawsBackground:(gridColor == nil && !thinText)];
+    }
+}
+
+// 背景を自分で塗るときも「すき間なく塗る部品」と伝え、後ろの部品を描かせない（そのほうが速い）。
+// ただし文字を描いている最中は名乗らない（名乗ると NSTextView が「なめらか表示」を入れ直す）
 - (BOOL)isOpaque
 {
-    return (gridColor != nil) ? YES : [super isOpaque];
+    if (drawingText) {
+        return NO;
+    }
+    if (usesPaper && (gridColor != nil || thinText)) {
+        return YES;
+    }
+    return [super isOpaque];
 }
 
 // 紙の色を塗り、マス目を描いてから、文字を描く（文字は NSTextView に任せる）
 - (void)drawRect:(NSRect)rect
 {
-    if (gridColor != nil) {
+    if (usesPaper && (gridColor != nil || thinText)) {
         [[self backgroundColor] set];
         NSRectFill(rect);
-        [self drawGridInRect:rect];
+        if (gridColor != nil) {
+            [self drawGridInRect:rect];
+        }
     }
     if (thinText) {
         // なめらか表示（ふちのふくらみ）だけやめる。ふちのぼかし（アンチエイリアス）は残すのでギザギザにはならない
         CGContextRef context = (CGContextRef)[[NSGraphicsContext currentContext] graphicsPort];
         CGContextSaveGState(context);
         CGContextSetShouldSmoothFonts(context, false);
+        drawingText = YES;
         [super drawRect:rect];
+        drawingText = NO;
         CGContextRestoreGState(context);
     } else {
         [super drawRect:rect];

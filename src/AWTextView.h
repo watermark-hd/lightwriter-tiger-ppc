@@ -17,6 +17,8 @@
 {
     NSColor *gridColor;   // マス目の色（nil ならマス目なし）
     BOOL thinText;        // YES なら文字のなめらか表示（ふちをふくらませる処理）をやめて細く描く
+    BOOL usesPaper;       // 本文欄（紙の色を塗る）なら YES。setGridColor: を呼ぶと YES になる（カードの文字欄は NO）
+    BOOL drawingText;     // 文字を描いている最中（このあいだは「すき間なく塗る部品」と名乗らない）
 }
 
 // マス目の色を決める（nil でマス目なし）。紙の色を変えたときも呼ぶ
