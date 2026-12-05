@@ -38,4 +38,12 @@
 // 範囲内の文字数を数える（改行は数えない。絵文字などの 2 つで 1 文字の組は 1 文字）
 + (unsigned int)characterCountOfString:(NSString *)text range:(NSRange)range;
 
+// 範囲内の単語の数を数える（英語の表示のとき使う）。
+// 空白で区切られたまとまりを 1 語とする（英字か数字を含むものだけ。「—」だけのまとまりは数えない）。
+// 日本語の字（かな・漢字など）は、Word と同じく 1 字を 1 語と数える。
++ (unsigned int)wordCountOfString:(NSString *)text range:(NSRange)range;
+
+// 表示の言語に合わせて数える（日本語なら字数、英語なら単語数）
++ (unsigned int)countOfString:(NSString *)text range:(NSRange)range;
+
 @end

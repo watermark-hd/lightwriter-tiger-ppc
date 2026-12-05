@@ -14,6 +14,7 @@
 #define AW_KEY_PAPER_COLOR      @"AWPaperColor"      // 紙の色（0 白、1 生成り、2 薄緑、3 夜＝紺の地に生成りの文字）
 #define AW_KEY_TEXT_MARGIN      @"AWTextMargin"      // 本文の余白（0 狭い、1 ふつう、2 広い）
 #define AW_KEY_GRID_LINES       @"AWGridLines"       // 本文の後ろの原稿用紙のマス目（0 なし、1 薄茶、2 薄緑）
+#define AW_KEY_SPELL_CHECK      @"AWSpellCheck"      // 入力中にスペルチェック（英語の表示では最初からオン）
 
 // フォント・行間の設定が変わったときに送られる知らせ
 extern NSString *AWTextAttributesDidChangeNotification;
@@ -44,6 +45,9 @@ extern NSString *AWCardsDidReloadNotification;
 + (NSColor *)paperColor;
 // 夜の配色（紺の地）なら YES
 + (BOOL)isNightPaper;
+
+// 入力中にスペルチェックをするか（「編集 ＞ スペル」で切り替える）
++ (BOOL)spellCheckEnabled;
 // 本文の文字の色（ふだんは黒、夜は生成り）
 + (NSColor *)textColor;
 // 選んだ文字の背景の色（夜は少し明るい紺。ふだんは OS の色）

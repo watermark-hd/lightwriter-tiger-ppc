@@ -3,11 +3,11 @@
  * このファイルは UTF-8 で書く。ビルドのときに make が UTF-16 に変えて English.lproj に入れる（Tiger 向け）。 */
 
 "# %d年%d月%d日（%@）" = "# %d-%02d-%02d (%@)";
-"%@ / %@字" = "%@ / %@ chars";
-"%@ / %@字以内" = "%@ / max %@ chars";
+"%@ / %@字" = "%@ / %@ words";
+"%@ / %@字以内" = "%@ / max %@ words";
 "%@ の日記を始めます。" = "Starting the diary for %@.";
-"%@字 オーバー" = "%@ chars over";
-"%@字　達成！" = "%@ chars  Done!";
+"%@字 オーバー" = "%@ words over";
+"%@字　達成！" = "%@ words  Done!";
 "%@（%@）" = "%@ (%@)";
 "%@（原稿用紙プレビュー）.pdf" = "%@ (Genko preview).pdf";
 "%d年" = "%d";
@@ -42,8 +42,8 @@
 "このカードを削除" = "Delete this card";
 "このカードを削除しますか？" = "Delete this card?";
 "このフォルダにする" = "Choose";
-"この原稿の目標字数" = "Character target for this document";
-"この日 %@字" = "This day: %@ chars";
+"この原稿の目標字数" = "Word target for this document";
+"この日 %@字" = "This day: %@ words";
 "しまう" = "Minimize";
 "すべてを手前に移動" = "Bring All to Front";
 "すべてを表示" = "Show All";
@@ -94,7 +94,7 @@
 "保存すると、文字コードが UTF-8 に変わります。" = "When you save, the encoding will change to UTF-8.";
 "保存先：" = "Save to:";
 "充電中 " = "Charging ";
-"全体 %@字　／　この見出し内 %@字　／　%u / %u ページ　／　未チェック %u件" = "Total %@ chars  /  This section %@  /  Page %u of %u  /  %u unchecked";
+"全体 %@字　／　この見出し内 %@字　／　%u / %u ページ　／　未チェック %u件" = "Total %@ words  /  This section %@  /  Page %u of %u  /  %u unchecked";
 "別名で保存…" = "Save As…";
 "削除" = "Delete";
 "削除したカードは元に戻せません。" = "A deleted card cannot be restored.";
@@ -112,7 +112,7 @@
 "大見出しにする" = "Make Heading 1";
 "大見出しを追加" = "Add Heading 1";
 "大見出し（章）の前で改ページする" = "Start a new page at each Heading 1 (chapter)";
-"字" = " chars";
+"字" = " words";
 "字と字のすき間（原稿用紙のマス目も、この分だけ広がる）" = "Space between letters (the grid widens too)";
 "字間：" = "Letters:";
 "小見出しにする" = "Make Heading 3";
@@ -164,7 +164,7 @@
 "生成り" = "Cream";
 "白" = "White";
 "目標をやめる" = "Clear Target";
-"目標字数…" = "Character Target…";
+"目標字数…" = "Word Target…";
 "紙の色：" = "Paper:";
 "紫" = "Purple";
 "結びつきを解除" = "Unlink";
@@ -202,3 +202,7 @@
 "（なし）USB メモリなどを選ぶと、そこにもコピーします" = "(None) e.g. a USB stick";
 "（無題）" = "(Untitled)";
 "ＭＳ 明朝（Windows・編集者に送る向け）" = "MS Mincho (Windows, for editors)";
+"スペル" = "Spelling";
+"スペル…" = "Spelling…";
+"スペルチェック" = "Check Spelling";
+"入力中にスペルチェック" = "Check Spelling While Typing";

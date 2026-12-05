@@ -15,14 +15,16 @@ static inline NSString *AWLocalized(const char *s)
 #define AWStr(s) AWLocalized(s)
 
 // 日本語で表示しているか（Mac の言語の設定で決まる。日本語が無ければ英語）
+// 字を打つたびに数え直すところでも使うので、1 回調べたら覚えておく（言語はアプリを開き直すまで変わらない）
 static inline BOOL AWIsJapanese(void)
 {
-    NSArray *languages = [[NSBundle mainBundle] preferredLocalizations];
-    if ([languages count] == 0) {
-        return YES;
+    static int known = -1;   // -1：まだ調べていない、0：英語、1：日本語
+    if (known < 0) {
+        NSArray *languages = [[NSBundle mainBundle] preferredLocalizations];
+        NSString *first = ([languages count] > 0) ? [languages objectAtIndex:0] : @"Japanese";
+        known = ([first isEqualToString:@"Japanese"] || [first hasPrefix:@"ja"]) ? 1 : 0;
     }
-    NSString *first = [languages objectAtIndex:0];
-    return [first isEqualToString:@"Japanese"] || [first hasPrefix:@"ja"];
+    return known == 1;
 }
 
 // 時間計測用（秒）。速度テストの NSLog で使う

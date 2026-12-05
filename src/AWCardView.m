@@ -3,6 +3,7 @@
 #import "AWCardView.h"
 #import "AWCard.h"
 #import "AWCommon.h"
+#import "AWDocument.h"
 
 #define AW_CARD_FONT_SIZE 12.0
 #define AW_LINK_FONT_SIZE 10.0
@@ -108,7 +109,7 @@ NSString *AWCardColorName(int index)
     [textView setUsesFontPanel:NO];
     [textView setDrawsBackground:NO];
     [textView setFont:[NSFont systemFontOfSize:AW_CARD_FONT_SIZE]];
-    [textView setContinuousSpellCheckingEnabled:NO];
+    [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];   // 本文と同じ設定（作ったときの）
     [textView setAllowsUndo:YES];
     [textView setTextContainerInset:NSMakeSize(0, 0)];
     [textView setVerticallyResizable:NO];
