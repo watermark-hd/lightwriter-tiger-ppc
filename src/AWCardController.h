@@ -59,4 +59,7 @@
 - (void)flushPendingSave;
 - (void)detach;
 
+// 紙の色（夜かどうか）が変わったら呼ぶ
+- (void)applyAppearance;
+
 @end

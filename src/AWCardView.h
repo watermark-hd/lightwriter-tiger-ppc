@@ -59,4 +59,7 @@ NSString *AWCardColorName(int index);
 // 幅を決めて中身を並べ、カードの高さを返す
 - (float)layoutForWidth:(float)width;
 
+// 紙の色（夜かどうか）が変わったら呼ぶ
+- (void)applyAppearance;
+
 @end

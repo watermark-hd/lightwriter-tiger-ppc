@@ -71,6 +71,72 @@ static NSDictionary *sTextAttributes = nil;
     return [NSColor blackColor];
 }
 
+BOOL AWBeginThinText(void)
+{
+    if (![AWDocument isNightPaper]) {
+        return NO;
+    }
+    CGContextRef context = (CGContextRef)[[NSGraphicsContext currentContext] graphicsPort];
+    CGContextSaveGState(context);
+    CGContextSetShouldSmoothFonts(context, false);   // ふちのぼかし（アンチエイリアス）は残る
+    return YES;
+}
+
+void AWEndThinText(BOOL began)
+{
+    if (began) {
+        CGContextRestoreGState((CGContextRef)[[NSGraphicsContext currentContext] graphicsPort]);
+    }
+}
+
+// 夜の紺（紙の色と同じ）を少し暗く・明るくした色
+static NSColor *AWNavy(float shift)
+{
+    return [NSColor colorWithCalibratedRed:0.110f + shift green:0.145f + shift blue:0.255f + shift alpha:1.0];
+}
+
++ (NSColor *)outlineBackgroundColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(-0.015f) : [NSColor whiteColor];
+}
+
++ (NSColor *)paneTextColor
+{
+    // 見出し一覧・カードの字は本文より小さく、細く描くと薄く見えるので、本文の生成りより少し明るくする
+    return [AWDocument isNightPaper] ? [NSColor colorWithCalibratedRed:0.960 green:0.945 blue:0.890 alpha:1.0]
+                                     : [NSColor blackColor];
+}
+
++ (NSColor *)cardPaneColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(-0.030f) : [NSColor colorWithCalibratedWhite:0.91 alpha:1.0];
+}
+
++ (NSColor *)headerColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(-0.050f) : [NSColor colorWithCalibratedWhite:0.86 alpha:1.0];
+}
+
++ (NSColor *)headerLineColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(-0.085f) : [NSColor colorWithCalibratedWhite:0.62 alpha:1.0];
+}
+
++ (NSColor *)headerTextColor
+{
+    return [AWDocument isNightPaper] ? [NSColor colorWithCalibratedRed:0.70 green:0.70 blue:0.66 alpha:1.0]
+                                     : [NSColor colorWithCalibratedWhite:0.25 alpha:1.0];
+}
+
++ (NSColor *)cardColorFor:(NSColor *)dayColor
+{
+    if (![AWDocument isNightPaper]) {
+        return dayColor;
+    }
+    // カードの色は 2 割だけ残す（黄色いカードは黄みがかった紺に）。紙より少し明るくして、カードの形が見えるように
+    return [[dayColor colorUsingColorSpaceName:NSCalibratedRGBColorSpace] blendedColorWithFraction:0.80 ofColor:AWNavy(0.045f)];
+}
+
 + (NSColor *)selectionColor
 {
     if ([AWDocument isNightPaper]) {

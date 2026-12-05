@@ -1362,6 +1362,10 @@ static NSString *AWHeadingMark(int level)
                                                                     forKey:NSBackgroundColorAttributeName]];
     [textView setTextContainerInset:[AWDocument textInset]];
     [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];
+    // 見出し一覧・カード欄・上の帯も、紙の色に合わせる（夜は全体を紺に）
+    [outlineController applyAppearance];
+    [cardController applyAppearance];
+    [splitView setNeedsDisplay:YES];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
     [textView setNeedsDisplay:YES];
     if (readingView != nil) {

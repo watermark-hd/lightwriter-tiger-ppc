@@ -52,6 +52,21 @@ extern NSString *AWCardsDidReloadNotification;
 + (NSColor *)textColor;
 // 選んだ文字の背景の色（夜は少し明るい紺。ふだんは OS の色）
 + (NSColor *)selectionColor;
+
+// 見出し一覧・カード欄・上の帯の色（夜は紺の濃さを少しずつ変える。ふだんは今までの白・灰色）
++ (NSColor *)outlineBackgroundColor;   // 見出し一覧の地
++ (NSColor *)paneTextColor;            // 見出し一覧の文字
++ (NSColor *)cardPaneColor;            // カード欄の地
++ (NSColor *)headerColor;              // 上の帯の地
++ (NSColor *)headerLineColor;          // 上の帯の下の線
++ (NSColor *)headerTextColor;          // 上の帯の題名
+// カードの地：夜はカードの色に紺を混ぜて落ち着かせる
++ (NSColor *)cardColorFor:(NSColor *)dayColor;
+
+// 夜の紙の色のとき、字が太って見えないよう「なめらか表示」を止めて描く（本文欄の AWTextView と同じ）。
+// 使い方：BOOL thin = AWBeginThinText(); [super drawRect:rect]; AWEndThinText(thin);
+BOOL AWBeginThinText(void);
+void AWEndThinText(BOOL began);
 + (NSSize)textInset;
 // 原稿用紙のマス目の色（紙の色に混ぜたもの）。マス目なしなら nil
 + (NSColor *)gridColor;
