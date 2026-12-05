@@ -42,7 +42,7 @@ the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make dist   # build/LightWriter-0.3.dmg
+make dist   # build/LightWriter-0.4.dmg
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).

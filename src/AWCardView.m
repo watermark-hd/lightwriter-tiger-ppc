@@ -4,6 +4,19 @@
 #import "AWCard.h"
 #import "AWCommon.h"
 #import "AWDocument.h"
+#import "AWTextView.h"
+
+// 結びつき先の表示（枠のないボタン）。夜の紙の色では文字を細く描く
+@interface AWThinButton : NSButton
+@end
+@implementation AWThinButton
+- (void)drawRect:(NSRect)rect
+{
+    BOOL thin = AWBeginThinText();
+    [super drawRect:rect];
+    AWEndThinText(thin);
+}
+@end
 
 #define AW_CARD_FONT_SIZE 12.0
 #define AW_LINK_FONT_SIZE 10.0
@@ -103,7 +116,7 @@ NSString *AWCardColorName(int index)
     [moveStepper release];   // self が持つ
 
     // カードの文字。高さは layoutForWidth: で中身に合わせる
-    textView = [[NSTextView alloc] initWithFrame:NSMakeRect(26, 6, 150, 18)];
+    textView = [[AWTextView alloc] initWithFrame:NSMakeRect(26, 6, 150, 18)];   // 夜に字を細く描けるもの
     [textView setRichText:NO];
     [textView setImportsGraphics:NO];
     [textView setUsesFontPanel:NO];
@@ -141,7 +154,7 @@ NSString *AWCardColorName(int index)
     [linkButton release];
 
     // 結びつき先の表示（枠のないボタン。クリックで本文へ飛ぶ）
-    linkLabel = [[NSButton alloc] initWithFrame:NSMakeRect(72, 0, 100, AW_LINK_ROW_HEIGHT)];
+    linkLabel = [[AWThinButton alloc] initWithFrame:NSMakeRect(72, 0, 100, AW_LINK_ROW_HEIGHT)];
     [linkLabel setBordered:NO];
     [[linkLabel cell] setAlignment:NSLeftTextAlignment];
     [[linkLabel cell] setLineBreakMode:NSLineBreakByTruncatingTail];
@@ -249,12 +262,13 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     NSRect bounds = [self bounds];
     // 線が半端な位置でにじまないように、0.5 だけ内側を通す
     NSBezierPath *path = AWRoundedRectPath(NSInsetRect(bounds, 0.5, 0.5), 6.0);
-    NSColor *base = AWCardColor([card color]);
+    BOOL night = [AWDocument isNightPaper];
+    NSColor *base = [AWDocument cardColorFor:AWCardColor([card color])];   // 夜は紺を混ぜた落ち着いた色
 
     // 上から下へ、ごく薄いグラデーション（上がわずかに明るい）。Tiger には NSGradient が無いので細い帯を重ねる
     [NSGraphicsContext saveGraphicsState];
     [path addClip];
-    NSColor *top = [base blendedColorWithFraction:0.45 ofColor:[NSColor whiteColor]];
+    NSColor *top = [base blendedColorWithFraction:(night ? 0.10 : 0.45) ofColor:[NSColor whiteColor]];
     float height = NSHeight(bounds);
     float y;
     for (y = 0; y < height; y += 2.0) {
@@ -264,12 +278,12 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     // 上の方に、Aqua らしい白いつや（上ほど濃く、下へ消える）
     float glossHeight = MIN(18.0f, height * 0.4f);
     for (y = 0; y < glossHeight; y += 1.0) {
-        [[NSColor colorWithCalibratedWhite:1.0 alpha:0.35 * (1.0 - y / glossHeight)] set];
+        [[NSColor colorWithCalibratedWhite:1.0 alpha:(night ? 0.06 : 0.35) * (1.0 - y / glossHeight)] set];   // 夜はつやを控えめに
         NSRectFillUsingOperation(NSMakeRect(1, y + 1, NSWidth(bounds) - 2, 1.0), NSCompositeSourceOver);
     }
     [NSGraphicsContext restoreGraphicsState];
 
-    [[base blendedColorWithFraction:0.35 ofColor:[NSColor grayColor]] set];   // 枠は地の色を少し暗くした色
+    [[base blendedColorWithFraction:0.35 ofColor:(night ? [NSColor blackColor] : [NSColor grayColor])] set];   // 枠は地の色を少し暗くした色
     [path setLineWidth:1.0];
     [path stroke];
 
@@ -364,14 +378,26 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     return YES;
 }
 
-// 本文に反映済みのカードは文字を灰色にする
+// 本文に反映済みのカードは文字を灰色にする（夜は生成りの文字、済みは明るめの灰色）
 - (void)updateTextColor
 {
+    BOOL night = [AWDocument isNightPaper];
     if ([card isDone]) {
-        [textView setTextColor:[NSColor grayColor]];
+        [textView setTextColor:night ? [NSColor colorWithCalibratedRed:0.68 green:0.70 blue:0.75 alpha:1.0]
+                                     : [NSColor grayColor]];
     } else {
-        [textView setTextColor:[NSColor blackColor]];
+        [textView setTextColor:[AWDocument paneTextColor]];
     }
+    [textView setInsertionPointColor:[AWDocument textColor]];
+    [(AWTextView *)textView setThinText:[AWDocument isNightPaper]];   // 夜は字が太って見えないように
+    [textView setSelectedTextAttributes:[NSDictionary dictionaryWithObject:[AWDocument selectionColor]
+                                                                    forKey:NSBackgroundColorAttributeName]];
+}
+
+- (void)applyAppearance
+{
+    [self updateTextColor];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)toggleDone:(id)sender

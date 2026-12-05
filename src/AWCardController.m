@@ -43,7 +43,7 @@
 }
 - (void)drawRect:(NSRect)rect
 {
-    [[NSColor colorWithCalibratedWhite:0.91 alpha:1.0] set];
+    [[AWDocument cardPaneColor] set];
     NSRectFill(rect);
     if (!NSIsEmptyRect(liftedRect)) {
         // 持ち上げた感じの影（NSShadow は 10.3 から）。ふだんは描かないので軽い
@@ -53,7 +53,7 @@
         [shadow setShadowBlurRadius:8];
         [shadow setShadowColor:[NSColor colorWithCalibratedWhite:0.0 alpha:0.45]];
         [shadow set];
-        [[NSColor colorWithCalibratedWhite:0.91 alpha:1.0] set];
+        [[AWDocument cardPaneColor] set];
         [[NSBezierPath bezierPathWithRect:NSInsetRect(liftedRect, 2, 2)] fill];
         [NSGraphicsContext restoreGraphicsState];
     }
@@ -121,7 +121,7 @@
     [scrollView setHasHorizontalScroller:NO];
     [scrollView setAutohidesScrollers:YES];
     [scrollView setBorderType:NSNoBorder];
-    [scrollView setBackgroundColor:[NSColor colorWithCalibratedWhite:0.91 alpha:1.0]];
+    [scrollView setBackgroundColor:[AWDocument cardPaneColor]];
     listView = [[AWCardListView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     [scrollView setDocumentView:listView];
     [listView release];
@@ -247,6 +247,18 @@
     [retiredViews removeAllObjects];
 }
 
+// 紙の色（夜かどうか）が変わったら呼ぶ。欄の地・カードの色・結びつき先の文字の色を付け直す
+- (void)applyAppearance
+{
+    [scrollView setBackgroundColor:[AWDocument cardPaneColor]];
+    [listView setNeedsDisplay:YES];
+    unsigned int i;
+    for (i = 0; i < [cardViews count]; i++) {
+        [(AWCardView *)[cardViews objectAtIndex:i] applyAppearance];
+    }
+    [self refreshLinks];
+}
+
 // カードを上から順に並べる（カードの高さは中の文字の量で変わる）
 - (void)layoutList
 {
@@ -295,6 +307,14 @@
     NSColor *blue = [NSColor colorWithCalibratedRed:0.10 green:0.30 blue:0.80 alpha:1.0];
     NSColor *orange = [NSColor colorWithCalibratedRed:0.85 green:0.45 blue:0.00 alpha:1.0];
     NSColor *red = [NSColor colorWithCalibratedRed:0.80 green:0.10 blue:0.10 alpha:1.0];
+    NSColor *gray = [NSColor grayColor];
+    if ([AWDocument isNightPaper]) {
+        // 夜は紺の地で読めるよう、明るめの色にする
+        blue = [NSColor colorWithCalibratedRed:0.62 green:0.78 blue:1.00 alpha:1.0];
+        orange = [NSColor colorWithCalibratedRed:1.00 green:0.70 blue:0.35 alpha:1.0];
+        red = [NSColor colorWithCalibratedRed:1.00 green:0.50 blue:0.50 alpha:1.0];
+        gray = [NSColor colorWithCalibratedRed:0.74 green:0.76 blue:0.82 alpha:1.0];
+    }
 
     switch (status) {
     case AWLinkFound:
@@ -315,7 +335,7 @@
         break;
     default:
         [cardView setLinkText:AWStr("本文と結びついていません")
-                        color:[NSColor grayColor] clickable:NO];
+                        color:gray clickable:NO];
         break;
     }
 }

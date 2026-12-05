@@ -1,6 +1,19 @@
 // AWPaneHeader.m
 
 #import "AWPaneHeader.h"
+#import "AWDocument.h"
+
+// 題名の文字。夜の紙の色では細く描く
+@interface AWThinTextField : NSTextField
+@end
+@implementation AWThinTextField
+- (void)drawRect:(NSRect)rect
+{
+    BOOL thin = AWBeginThinText();
+    [super drawRect:rect];
+    AWEndThinText(thin);
+}
+@end
 
 #define AW_HEADER_BUTTON_HEIGHT 18.0
 
@@ -18,13 +31,13 @@
     if (self == nil) {
         return nil;
     }
-    titleField = [[NSTextField alloc] initWithFrame:NSMakeRect(8, 4, frame.size.width - 16, 16)];
+    titleField = [[AWThinTextField alloc] initWithFrame:NSMakeRect(8, 4, frame.size.width - 16, 16)];
     [titleField setEditable:NO];
     [titleField setSelectable:NO];
     [titleField setBordered:NO];
     [titleField setDrawsBackground:NO];
     [titleField setFont:[NSFont boldSystemFontOfSize:11.0]];
-    [titleField setTextColor:[NSColor colorWithCalibratedWhite:0.25 alpha:1.0]];
+    [titleField setTextColor:[AWDocument headerTextColor]];
     [[titleField cell] setLineBreakMode:NSLineBreakByTruncatingTail];
     [titleField setAutoresizingMask:NSViewWidthSizable];
     [titleField setStringValue:title];
@@ -72,13 +85,17 @@
     return button;
 }
 
-// 薄い灰色の帯と、下の境目の線
+// 薄い灰色の帯と、下の境目の線（夜の紙の色では濃い紺）
 - (void)drawRect:(NSRect)rect
 {
     NSRect bounds = [self bounds];
-    [[NSColor colorWithCalibratedWhite:0.86 alpha:1.0] set];
+    NSColor *textColor = [AWDocument headerTextColor];
+    if (![[titleField textColor] isEqual:textColor]) {
+        [titleField setTextColor:textColor];   // 色が変わったときだけ（描くたびに付け直さない）
+    }
+    [[AWDocument headerColor] set];
     NSRectFill(bounds);
-    [[NSColor colorWithCalibratedWhite:0.62 alpha:1.0] set];
+    [[AWDocument headerLineColor] set];
     NSRectFill(NSMakeRect(0, 0, bounds.size.width, 1.0));   // 下の線（y=0 が下）
 }
 

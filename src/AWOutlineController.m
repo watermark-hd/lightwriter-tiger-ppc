@@ -4,6 +4,7 @@
 #import "AWOutlineParser.h"
 #import "AWHeading.h"
 #import "AWCommon.h"
+#import "AWDocument.h"
 
 @interface AWOutlineController (Private)
 - (void)expandItemsIn:(NSArray *)items;
@@ -35,7 +36,70 @@
     }
     [super textDidEndEditing:notification];
 }
+
+// 夜の紙の色では、字が太って見えないように細く描く
+- (void)drawRect:(NSRect)rect
+{
+    BOOL thin = AWBeginThinText();
+    [super drawRect:rect];
+    AWEndThinText(thin);
+}
+
+// 夜の紙の色では、選んだ行の帯を紺に合う色で塗る
+// （そのままだと、ほかの欄を使っている間の帯が明るい灰色になり、生成りの文字が読めない）
+- (void)highlightSelectionInClipRect:(NSRect)clipRect
+{
+    if (![AWDocument isNightPaper]) {
+        [super highlightSelectionInClipRect:clipRect];
+        return;
+    }
+    int row = [self selectedRow];
+    if (row < 0) {
+        return;
+    }
+    [[AWDocument selectionColor] set];
+    NSRectFill(NSIntersectionRect([self rectOfRow:row], clipRect));
+}
 @end
+
+// 見出し一覧の 1 行の文字の部品。選んだ行は、この部品が自分でも帯を塗るので、
+// 夜はその帯の色も紺に合う色にする（そのままだと明るい灰色の帯になり、生成りの文字が読めない）
+@interface AWOutlineCell : NSTextFieldCell
+@end
+@implementation AWOutlineCell
+- (NSColor *)highlightColorWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
+{
+    if ([AWDocument isNightPaper]) {
+        return [AWDocument selectionColor];
+    }
+    return [super highlightColorWithFrame:cellFrame inView:controlView];
+}
+@end
+
+// 開閉の三角（▶ ▼）を、夜の紙の色で見える生成りで描いた絵。size は元の三角の絵の大きさ
+static NSImage *AWNightTriangle(NSSize size, BOOL open)
+{
+    NSImage *image = [[[NSImage alloc] initWithSize:size] autorelease];
+    [image lockFocus];
+    NSBezierPath *path = [NSBezierPath bezierPath];
+    float w = size.width, h = size.height;
+    float s = MIN(w, h) * 0.62f;   // 三角の大きさ
+    float cx = w / 2.0f, cy = h / 2.0f;
+    if (open) {   // ▼（絵は y が上向き）
+        [path moveToPoint:NSMakePoint(cx - s / 2.0f, cy + s * 0.35f)];
+        [path lineToPoint:NSMakePoint(cx + s / 2.0f, cy + s * 0.35f)];
+        [path lineToPoint:NSMakePoint(cx, cy - s * 0.45f)];
+    } else {      // ▶
+        [path moveToPoint:NSMakePoint(cx - s * 0.35f, cy + s / 2.0f)];
+        [path lineToPoint:NSMakePoint(cx + s * 0.45f, cy)];
+        [path lineToPoint:NSMakePoint(cx - s * 0.35f, cy - s / 2.0f)];
+    }
+    [path closePath];
+    [[NSColor colorWithCalibratedRed:0.80 green:0.78 blue:0.70 alpha:1.0] set];
+    [path fill];
+    [image unlockFocus];
+    return image;
+}
 
 @implementation AWOutlineController
 
@@ -72,7 +136,9 @@
     [column setEditable:YES];   // 実際に書き換えてよいかは shouldEditTableColumn: で決める
     [column setWidth:inner.size.width];
     [column setResizingMask:NSTableColumnAutoresizingMask];
-    NSCell *cell = [column dataCell];
+    AWOutlineCell *cell = [[[AWOutlineCell alloc] initTextCell:@""] autorelease];
+    [cell setEditable:YES];
+    [column setDataCell:cell];
     [cell setFont:[NSFont systemFontOfSize:12.0]];
     [cell setLineBreakMode:NSLineBreakByTruncatingTail];   // 長い見出しは末尾を「…」に
     [outlineView addTableColumn:column];
@@ -85,6 +151,7 @@
     [outlineView setAllowsMultipleSelection:NO];
     [outlineView setAllowsEmptySelection:YES];
     [outlineView setFocusRingType:NSFocusRingTypeNone];
+    [outlineView setBackgroundColor:[AWDocument outlineBackgroundColor]];
     [outlineView setDataSource:self];
     [outlineView setDelegate:self];
     [outlineView setTarget:self];
@@ -92,6 +159,7 @@
     [outlineView setDoubleAction:@selector(rowDoubleClicked:)];
 
     [scrollView setDocumentView:outlineView];
+    [scrollView setBackgroundColor:[AWDocument outlineBackgroundColor]];
     [outlineView release];   // scrollView が持つ
     return scrollView;
 }
@@ -395,7 +463,7 @@
     renaming = NO;
 }
 
-// 第 1 階層（章）は太字にする
+// 第 1 階層（章）は太字にする。文字の色は紙の色に合わせる（夜は生成り）
 - (void)outlineView:(NSOutlineView *)view willDisplayCell:(id)cell
      forTableColumn:(NSTableColumn *)column item:(id)item
 {
@@ -404,6 +472,44 @@
     } else {
         [cell setFont:[NSFont systemFontOfSize:12.0]];
     }
+    if ([cell respondsToSelector:@selector(setTextColor:)]) {
+        [(NSTextFieldCell *)cell setTextColor:[AWDocument paneTextColor]];
+    }
+}
+
+// 開閉の三角。夜は生成りの三角に替え、ふだんは元の絵に戻す
+- (void)outlineView:(NSOutlineView *)view willDisplayOutlineCell:(id)cell
+     forTableColumn:(NSTableColumn *)column item:(id)item
+{
+    static NSImage *dayClosed = nil, *dayOpen = nil, *nightClosed = nil, *nightOpen = nil;
+    if (![cell isKindOfClass:[NSButtonCell class]]) {
+        return;
+    }
+    NSButtonCell *button = (NSButtonCell *)cell;
+    if (dayClosed == nil && [button image] != nil) {
+        // 最初に元の絵を覚えておく（ふだんの色に戻すとき使う）
+        dayClosed = [[button image] retain];
+        dayOpen = [[button alternateImage] retain];
+        nightClosed = [AWNightTriangle([dayClosed size], NO) retain];
+        nightOpen = [AWNightTriangle([dayClosed size], YES) retain];
+    }
+    if (dayClosed == nil) {
+        return;
+    }
+    if ([AWDocument isNightPaper]) {
+        [button setImage:nightClosed];
+        [button setAlternateImage:nightOpen];
+    } else {
+        [button setImage:dayClosed];
+        [button setAlternateImage:dayOpen];
+    }
+}
+
+- (void)applyAppearance
+{
+    [outlineView setBackgroundColor:[AWDocument outlineBackgroundColor]];
+    [[outlineView enclosingScrollView] setBackgroundColor:[AWDocument outlineBackgroundColor]];   // 行の無い下の部分も
+    [outlineView setNeedsDisplay:YES];
 }
 
 @end
