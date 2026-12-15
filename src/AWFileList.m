@@ -148,6 +148,7 @@ static int AWCompareByDate(id a, id b, void *context)
     [folder release];
     [currentPath release];
     [paths release];
+    [sameTitles release];
     [super dealloc];
 }
 
@@ -232,6 +233,20 @@ static int AWCompareByDate(id a, id b, void *context)
     NSArray *newPaths = [[self class] manuscriptPathsInFolder:folder];
     [paths release];
     paths = [newPaths retain];
+
+    // 拡張子を取ると同じ名前になる原稿を探しておく（見分けられるよう、それだけは拡張子も出す）
+    NSMutableSet *seen = [NSMutableSet set];
+    NSMutableSet *same = [NSMutableSet set];
+    unsigned int n;
+    for (n = 0; n < [paths count]; n++) {
+        NSString *title = [[self class] titleOfPath:[paths objectAtIndex:n]];
+        if ([seen containsObject:title]) {
+            [same addObject:title];
+        }
+        [seen addObject:title];
+    }
+    [sameTitles release];
+    sameTitles = [same copy];
     [tableView reloadData];
 
     // 今の原稿を選んだ状態にして、見える位置に出す
@@ -342,7 +357,12 @@ static int AWCompareByDate(id a, id b, void *context)
     if (row < 0 || row >= (int)[paths count]) {
         return @"";
     }
-    return [[self class] titleOfPath:[paths objectAtIndex:row]];
+    NSString *path = [paths objectAtIndex:row];
+    NSString *title = [[self class] titleOfPath:path];
+    if ([sameTitles containsObject:title]) {
+        return [path lastPathComponent];   // 第1章.txt と 第1章.md
+    }
+    return title;
 }
 
 // 今の原稿は太字。文字の色は見出し一覧と同じ（夜は生成り）

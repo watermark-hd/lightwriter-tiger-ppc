@@ -29,6 +29,7 @@
     NSString *folder;         // 並べているフォルダ
     NSString *currentPath;    // 今の原稿（太字にする）
     NSArray *paths;           // 一覧に出している原稿の場所
+    NSSet *sameTitles;        // 拡張子を取ると同じ名前になるもの（第1章.txt と 第1章.md など）。これだけは拡張子も出す
     id delegate;              // retain しない
 }
 
