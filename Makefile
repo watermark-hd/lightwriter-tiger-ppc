@@ -28,6 +28,8 @@ PKGINFO   = $(APPDIR)/Contents/PkgInfo
 LPROJ     = $(APPDIR)/Contents/Resources/Japanese.lproj/Localizable.strings
 ENSTRINGS = $(APPDIR)/Contents/Resources/English.lproj/Localizable.strings
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
+JAINFO    = $(APPDIR)/Contents/Resources/Japanese.lproj/InfoPlist.strings
+ENINFO    = $(APPDIR)/Contents/Resources/English.lproj/InfoPlist.strings
 VERSION   = 0.4
 DMG       = build/LightWriter-$(VERSION).dmg
 ZIP       = build/LightWriter-$(VERSION).zip
@@ -35,7 +37,7 @@ TESTDATA  = build/testdata.txt
 
 .PHONY: all run runtest testdata clean dist zip exporttest genkotest
 
-all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ENSTRINGS) $(ICON)
+all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ENSTRINGS) $(JAINFO) $(ENINFO) $(ICON)
 
 # 実行ファイル（PPC 版と Intel 版をまとめた Universal Binary）
 $(EXE): $(OBJS)
@@ -66,6 +68,15 @@ $(LPROJ):
 $(ENSTRINGS): resources/English.strings
 	@mkdir -p $(dir $@)
 	iconv -f UTF-8 -t UTF-16 resources/English.strings > $@
+
+# 保存の画面の「ファイル形式」（テキスト／Markdown）の名前。これも UTF-16 に変えて入れる
+$(JAINFO): resources/Japanese-InfoPlist.strings
+	@mkdir -p $(dir $@)
+	iconv -f UTF-8 -t UTF-16 resources/Japanese-InfoPlist.strings > $@
+
+$(ENINFO): resources/English-InfoPlist.strings
+	@mkdir -p $(dir $@)
+	iconv -f UTF-8 -t UTF-16 resources/English-InfoPlist.strings > $@
 
 # アイコン（手元の新しい Mac で tools/make_icon.py --final → tools/make_icns.py を実行して作ったもの）
 $(ICON): resources/LightWriter.icns

@@ -206,3 +206,29 @@
 "スペル…" = "Spelling…";
 "スペルチェック" = "Check Spelling";
 "入力中にスペルチェック" = "Check Spelling While Typing";
+
+/* 原稿一覧・原稿をすばやく開く・新しい原稿（2026-12-15） */
+"一覧" = "Sidebar";
+"見出し一覧・原稿一覧を表示／隠す（⌘⌥1・⌘⌥3）" = "Show/hide the sidebar (⌘⌥1, ⌘⌥3)";
+"原稿" = "Files";
+"この原稿の見出し一覧（⌘⌥1）" = "Headings in this document (⌘⌥1)";
+"同じフォルダの原稿の一覧（⌘⌥3）" = "Documents in the same folder (⌘⌥3)";
+"新規＋" = "New +";
+"このフォルダに新しい原稿を作る" = "Create a new document in this folder";
+"原稿一覧を表示" = "Show File List";
+"原稿一覧を隠す" = "Hide File List";
+"名前順に並べる" = "Sort by Name";
+"新しく書いた順に並べる" = "Sort by Date Modified";
+"Finder でフォルダを開く" = "Show Folder in Finder";
+"フォルダ：%@" = "Folder: %@";
+"原稿をすばやく開く" = "Open Quickly";
+"原稿をすばやく開く…" = "Open Quickly…";
+"新しい原稿…" = "New Document in Folder…";
+"新しい原稿の名前" = "Name of the new document";
+"無題" = "Untitled";
+"フォルダ：%@\n名前の最後に .md を付けると Markdown のファイルになります。" = "Folder: %@\nEnd the name with .md to make a Markdown file.";
+"作成" = "Create";
+"名前に「/」「:」は使えません。先頭に「.」も付けられません。" = "A name can’t contain “/” or “:”, or start with “.”.";
+"同じ名前の原稿がもうあります。別の名前にしてください。" = "A document with this name already exists. Please choose another name.";
+"原稿を作れませんでした（フォルダに書き込めません）。" = "Couldn’t create the document (the folder isn’t writable).";
+"開く" = "Open";

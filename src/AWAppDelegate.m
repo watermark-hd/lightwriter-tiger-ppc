@@ -86,6 +86,11 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     NSMenu *fileMenu = AWAddSubmenu(mainMenu, AWStr("ファイル"));
     AWAddItem(fileMenu, "新規", @selector(newDocument:), @"n");
     AWAddItem(fileMenu, "開く…", @selector(openDocument:), @"o");
+    // 名前の一部を打って、同じフォルダの原稿・最近の原稿を開く（⌘⇧O。処理は AWWindowController）
+    AWAddItem(fileMenu, "原稿をすばやく開く…", @selector(openQuickly:), @"O");
+    // 原稿一覧のフォルダに新しい原稿を作る（⌘⌥N）
+    item = AWAddItem(fileMenu, "新しい原稿…", @selector(newManuscript:), @"n");
+    [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
     item = AWAddItem(fileMenu, "日記を開く", @selector(openDiary:), @"D");   // 大文字の D で ⌘⇧D
     [item setTarget:self];
     item = AWAddItem(fileMenu, "日記のフォルダを選ぶ…", @selector(chooseDiaryFolder:), @"");
@@ -138,7 +143,9 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
 
     // ---- 表示 ----（項目の文字は AWWindowController の validateMenuItem: で「表示／隠す」に変わる）
     NSMenu *viewMenu = AWAddSubmenu(mainMenu, AWStr("表示"));
-    item = AWAddItem(viewMenu, "見出し一覧を隠す", @selector(toggleOutlinePane:), @"1");
+    item = AWAddItem(viewMenu, "見出し一覧を隠す", @selector(showHeadingList:), @"1");
+    [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
+    item = AWAddItem(viewMenu, "原稿一覧を表示", @selector(showFileList:), @"3");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
     item = AWAddItem(viewMenu, "カード欄を隠す", @selector(toggleCardPane:), @"2");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];

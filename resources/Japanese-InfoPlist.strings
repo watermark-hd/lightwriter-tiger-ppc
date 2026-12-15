@@ -1,0 +1,3 @@
+/* 保存の画面の「ファイル形式」に出す名前（Info.plist の CFBundleTypeName → 日本語） */
+"Plain Text" = "テキスト（.txt）";
+"Markdown" = "Markdown（.md）";

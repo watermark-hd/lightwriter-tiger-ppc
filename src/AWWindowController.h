@@ -14,6 +14,9 @@
 @class AWFocusWindow;
 @class AWFocusInfoView;
 @class AWVerticalView;
+@class AWFileListController;
+@class AWPaneHeader;
+@class AWQuickOpen;
 
 @interface AWWindowController : NSWindowController
 {
@@ -65,13 +68,40 @@
     AWFocusWindow *focusWindow;        // 集中モードの、画面いっぱいのウインドウ（集中モードの間だけ）
     AWFocusInfoView *focusInfo;        // その上の帯（字数・時計・電池）
     AWVerticalView *readingView;       // 「縦書きで読む」の画面（読んでいる間だけ。本文欄の場所に入れる）
+
+    // 左の欄の「見出し｜原稿」の切り替え（2026-12-15）
+    AWFileListController *fileListController;  // 原稿一覧（同じフォルダの原稿）
+    NSView *headingList;               // 見出し一覧のスクロールビュー（左の欄が持つ）
+    NSView *fileList;                  // 原稿一覧のスクロールビュー（左の欄が持つ）
+    AWPaneHeader *leftHeader;          // 左の欄の上の帯
+    NSSegmentedControl *leftModeControl; // 帯の「見出し｜原稿」
+    NSButton *newFileButton;           // 帯の「新規＋」（原稿一覧のときだけ出す）
+    int leftMode;                      // 0 が見出し一覧、1 が原稿一覧
+    NSPanel *newFilePanel;             // 「新しい原稿」の名前を聞く小さな画面（出している間だけ）
+    NSTextField *newFileField;
+    AWQuickOpen *quickOpen;            // 「原稿をすばやく開く」の画面（出している間だけ）
 }
 
 - (NSTextView *)textView;
 
 // メニューから呼ばれる
-- (IBAction)toggleOutlinePane:(id)sender;
+- (IBAction)toggleOutlinePane:(id)sender;   // 左の欄（見出し一覧・原稿一覧）の表示／非表示（下の「一覧」ボタン）
 - (IBAction)toggleCardPane:(id)sender;
+
+// 「表示 ＞ 見出し一覧」（⌘⌥1）と「表示 ＞ 原稿一覧」（⌘⌥3）。
+// 左の欄をその一覧にして出す。もうその一覧が出ていれば左の欄を隠す
+- (IBAction)showHeadingList:(id)sender;
+- (IBAction)showFileList:(id)sender;
+
+// 「ファイル ＞ 新しい原稿…」：原稿一覧のフォルダに新しい原稿を作って開く
+- (IBAction)newManuscript:(id)sender;
+// 「ファイル ＞ 原稿をすばやく開く…」（⌘⇧O）
+- (IBAction)openQuickly:(id)sender;
+
+// 原稿一覧に並べるフォルダ（今の原稿のフォルダ。まだ保存していなければ前回の原稿のフォルダか「書類」）
+- (NSString *)manuscriptFolder;
+// このウインドウに別の原稿を出す（今の原稿は保存して閉じる）
+- (void)openManuscript:(NSString *)path;
 
 // 「書式」メニューから呼ばれる。カーソルのある行を見出しにする（sender の tag が階層 1〜3、0 なら見出しをやめる）
 - (IBAction)setHeadingLevel:(id)sender;

@@ -1,0 +1,3 @@
+/* Names shown in the File Format pop-up of the Save dialog (CFBundleTypeName in Info.plist) */
+"Plain Text" = "Plain Text (.txt)";
+"Markdown" = "Markdown (.md)";

@@ -45,6 +45,19 @@
 			<key>NSDocumentClass</key>
 			<string>AWDocument</string>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Markdown</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>md</string>
+				<string>markdown</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>NSDocumentClass</key>
+			<string>AWDocument</string>
+		</dict>
 	</array>
 </dict>
 </plist>

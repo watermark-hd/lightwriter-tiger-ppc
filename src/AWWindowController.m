@@ -16,6 +16,8 @@
 #import "AWFocusWindow.h"
 #import "AWTextView.h"
 #import "AWVerticalView.h"
+#import "AWFileList.h"
+#import "AWQuickOpen.h"
 
 // 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
 #define AW_OUTLINE_DELAY   0.5
@@ -56,6 +58,7 @@ typedef struct {
 #define AW_KEY_CARD_VISIBLE    @"AWCardVisible"
 #define AW_KEY_OUTLINE_WIDTH   @"AWOutlineWidth"
 #define AW_KEY_CARD_WIDTH      @"AWCardWidth"
+#define AW_KEY_LEFT_MODE       @"AWLeftPaneMode"   // 左の欄に出す一覧（0 見出し、1 原稿）
 
 // 数字を 3 桁ごとにカンマで区切る（例：12345 → 12,345）
 static NSString *AWFormatNumber(unsigned int n)
@@ -105,6 +108,12 @@ static NSString *AWFormatNumber(unsigned int n)
 - (unsigned int)firstVisibleCharacter;
 - (void)scrollCharacterToTop:(unsigned int)location;
 - (void)exitVerticalReading;
+- (void)applyLeftMode;
+- (void)leftModeChanged:(id)sender;
+- (void)setLeftMode:(int)mode;
+- (void)refreshFileList;
+- (void)newFileButtonClicked:(id)sender;
+- (void)closeNewFilePanel;
 @end
 
 @implementation AWWindowController
@@ -117,6 +126,7 @@ static NSString *AWFormatNumber(unsigned int n)
                                  [NSNumber numberWithBool:YES], AW_KEY_CARD_VISIBLE,
                                  [NSNumber numberWithFloat:180.0], AW_KEY_OUTLINE_WIDTH,
                                  [NSNumber numberWithFloat:240.0], AW_KEY_CARD_WIDTH,
+                                 [NSNumber numberWithInt:0], AW_KEY_LEFT_MODE,
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
 }
@@ -147,6 +157,7 @@ static NSString *AWFormatNumber(unsigned int n)
         cardVisible = [ud boolForKey:AW_KEY_CARD_VISIBLE];
         outlineWidth = [ud floatForKey:AW_KEY_OUTLINE_WIDTH];
         cardWidth = [ud floatForKey:AW_KEY_CARD_WIDTH];
+        leftMode = ([ud integerForKey:AW_KEY_LEFT_MODE] == 1) ? 1 : 0;
 
         [window setMinSize:NSMakeSize(500, 300)];
         [window setDelegate:self];
@@ -166,6 +177,10 @@ static NSString *AWFormatNumber(unsigned int n)
     [diaryHeadings release];
     [cardController detach];
     [cardController release];
+    [fileListController detach];
+    [fileListController release];
+    [quickOpen setDelegate:nil];
+    [quickOpen release];
     [outlinePane release];
     [cardPane release];
     [textPane release];
@@ -210,6 +225,8 @@ static NSString *AWFormatNumber(unsigned int n)
 
     outlineController = [[AWOutlineController alloc] init];
     [outlineController setDelegate:self];
+    fileListController = [[AWFileListController alloc] init];
+    [fileListController setDelegate:self];
     outlinePane = [[self makeOutlinePaneWithFrame:paneFrame] retain];
     cardController = [[AWCardController alloc] init];
     [cardController setDelegate:self];
@@ -221,10 +238,11 @@ static NSString *AWFormatNumber(unsigned int n)
 
     // 下の欄はメタルの地のまま（区切り線は引かない。ウインドウの下の丸い角までひと続きに見せる）
 
-    // 左端に「見出し」「カード」の切り替えボタン（当時の iTunes や Mail の左下のボタンのように）
-    outlineToggle = [self makeToggleButtonWithTitle:AWStr("見出し") x:6
+    // 左端に「一覧」「カード」の切り替えボタン（当時の iTunes や Mail の左下のボタンのように）
+    // 「一覧」は左の欄（見出し一覧・原稿一覧のどちらか）の表示／非表示
+    outlineToggle = [self makeToggleButtonWithTitle:AWStr("一覧") x:6
                                              action:@selector(toggleOutlinePane:)
-                                            toolTip:AWStr("見出し一覧を表示／隠す（⌘⌥1）")];
+                                            toolTip:AWStr("見出し一覧・原稿一覧を表示／隠す（⌘⌥1・⌘⌥3）")];
     cardToggle = [self makeToggleButtonWithTitle:AWStr("カード") x:NSMaxX([outlineToggle frame]) - 4
                                           action:@selector(toggleCardPane:)
                                          toolTip:AWStr("カード欄を表示／隠す（⌘⌥2）")];
@@ -309,28 +327,120 @@ static NSString *AWFormatNumber(unsigned int n)
     return button;
 }
 
-// 見出し一覧の欄：上の帯（「見出し」と「追加＋」）の下に一覧を置く
+// 左の欄：上の帯（「見出し｜原稿」の切り替えと「追加＋」「新規＋」）の下に、見出し一覧か原稿一覧を置く。
+// 2 つの一覧は重ねて置き、出さないほうを隠す（切り替えのたびに作り直さないので軽い）
 - (NSView *)makeOutlinePaneWithFrame:(NSRect)frame
 {
     NSView *pane = [[[NSView alloc] initWithFrame:frame] autorelease];
     float h = frame.size.height;
 
-    AWPaneHeader *header = [[AWPaneHeader alloc] initWithFrame:NSMakeRect(0, h - AW_PANE_HEADER_HEIGHT,
-                                                                          frame.size.width, AW_PANE_HEADER_HEIGHT)
-                                                         title:AWStr("見出し")];
-    addHeadingButton = [header addButtonWithTitle:AWStr("追加＋")
+    leftHeader = [[AWPaneHeader alloc] initWithFrame:NSMakeRect(0, h - AW_PANE_HEADER_HEIGHT,
+                                                                frame.size.width, AW_PANE_HEADER_HEIGHT)
+                                               title:@""];
+    addHeadingButton = [leftHeader addButtonWithTitle:AWStr("追加＋")
                         target:self
                         action:@selector(showAddHeadingMenu:)
                        toolTip:AWStr("カーソルのある場所に見出しを足す")];
-    [header setAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];   // 幅に合わせ、上にくっつく
-    [pane addSubview:header];
-    [header release];   // pane が持つ
+    // 「新規＋」は「追加＋」と同じ場所に重ねて置き、原稿一覧のときだけ出す
+    newFileButton = [leftHeader addButtonWithTitle:AWStr("新規＋")
+                     target:self
+                     action:@selector(newManuscript:)
+                    toolTip:AWStr("このフォルダに新しい原稿を作る")];
+    NSRect addFrame = [addHeadingButton frame];
+    NSRect newFrame = [newFileButton frame];
+    newFrame.origin.x = NSMaxX(addFrame) - newFrame.size.width;
+    [newFileButton setFrame:newFrame];
+
+    // 「見出し｜原稿」の切り替え（帯の左端。Tiger 標準の部品なので軽い）
+    leftModeControl = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(4, 2, 100, 20)];
+    [leftModeControl setSegmentCount:2];
+    [[leftModeControl cell] setControlSize:NSSmallControlSize];
+    [leftModeControl setFont:[NSFont systemFontOfSize:10.0]];
+    [leftModeControl setLabel:AWStr("見出し") forSegment:0];
+    [leftModeControl setLabel:AWStr("原稿") forSegment:1];
+    [leftModeControl sizeToFit];
+    [[leftModeControl cell] setToolTip:AWStr("この原稿の見出し一覧（⌘⌥1）") forSegment:0];
+    [[leftModeControl cell] setToolTip:AWStr("同じフォルダの原稿の一覧（⌘⌥3）") forSegment:1];
+    [leftModeControl setTarget:self];
+    [leftModeControl setAction:@selector(leftModeChanged:)];
+    [leftModeControl setAutoresizingMask:NSViewMaxXMargin];
+    [leftHeader addSubview:leftModeControl];
+    [leftModeControl release];   // 帯が持つ
+
+    [leftHeader setAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];   // 幅に合わせ、上にくっつく
+    [pane addSubview:leftHeader];
+    [leftHeader release];   // pane が持つ
 
     NSRect listFrame = NSMakeRect(0, 0, frame.size.width, MAX(0, h - AW_PANE_HEADER_HEIGHT));
     NSScrollView *list = [outlineController makeOutlinePaneWithFrame:listFrame];
     [list setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
     [pane addSubview:list];
+    headingList = list;
+
+    NSScrollView *files = [fileListController makeListWithFrame:listFrame];
+    [files setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+    [pane addSubview:files];
+    fileList = files;
+
+    [self applyLeftMode];
     return pane;
+}
+
+// 左の欄に、今の一覧（見出し／原稿）を出す。日記では日付の一覧（見出し一覧）だけ
+- (void)applyLeftMode
+{
+    int mode = diaryMode ? 0 : leftMode;
+    [headingList setHidden:(mode != 0)];
+    [fileList setHidden:(mode != 1)];
+    [leftModeControl setHidden:diaryMode];
+    [leftModeControl setSelectedSegment:mode];
+    [leftHeader setTitle:diaryMode ? AWStr("日記") : @""];
+    [addHeadingButton setHidden:(diaryMode || mode != 0)];
+    [newFileButton setHidden:(diaryMode || mode != 1)];
+    [leftHeader setNeedsDisplay:YES];
+}
+
+// 一覧を切り替える。隠したほうの一覧に入力先があれば、出したほうの一覧に移す
+- (void)setLeftMode:(int)mode
+{
+    if (diaryMode) {
+        mode = 0;
+    }
+    if (leftMode != mode) {
+        leftMode = mode;
+        [[NSUserDefaults standardUserDefaults] setInteger:leftMode forKey:AW_KEY_LEFT_MODE];
+    }
+    if (leftMode == 1) {
+        [self refreshFileList];   // Finder で原稿が増えたかもしれないので読み直す
+    }
+    [self applyLeftMode];
+    NSResponder *first = [[self window] firstResponder];
+    NSView *hidden = (leftMode == 1) ? headingList : fileList;
+    if ([first isKindOfClass:[NSView class]] && [(NSView *)first isDescendantOf:hidden]) {
+        NSView *shown = (leftMode == 1) ? fileList : headingList;
+        [[self window] makeFirstResponder:[(NSScrollView *)shown documentView]];
+    }
+}
+
+// 帯の「見出し｜原稿」が押された
+- (void)leftModeChanged:(id)sender
+{
+    [self setLeftMode:[leftModeControl selectedSegment]];
+}
+
+// 原稿一覧を作り直す（今の原稿のフォルダ）
+- (void)refreshFileList
+{
+    if (diaryMode || fileListController == nil) {
+        return;
+    }
+    NSString *folder = [self manuscriptFolder];
+    [fileListController setFolder:folder currentPath:[[[self document] fileURL] path]];
+    // どのフォルダの一覧かは、帯の「原稿」にマウスを置くと出す
+    // （一覧そのものに出すと、マウスを置いたままのときに行の字に重なって読みにくいため）
+    NSString *tip = [NSString stringWithFormat:@"%@\n%@", AWStr("同じフォルダの原稿の一覧（⌘⌥3）"),
+                        [NSString stringWithFormat:AWStr("フォルダ：%@"), [folder stringByAbbreviatingWithTildeInPath]]];
+    [[leftModeControl cell] setToolTip:tip forSegment:1];
 }
 
 // 本文欄
@@ -453,7 +563,7 @@ static NSString *AWFormatNumber(unsigned int n)
     [outlineToggle setState:outlineVisible ? NSOnState : NSOffState];
     [cardToggle setState:cardVisible ? NSOnState : NSOffState];
     [cardToggle setHidden:diaryMode];
-    [addHeadingButton setHidden:diaryMode];   // 日記の一覧は日付なので、見出しは足さない
+    [self applyLeftMode];   // 日記の一覧は日付なので、見出しは足さない・原稿一覧も出さない
     layingOut = NO;
 }
 
@@ -472,9 +582,42 @@ static NSString *AWFormatNumber(unsigned int n)
 {
     unsigned int top = [self firstVisibleCharacter];
     outlineVisible = !outlineVisible;
+    if (outlineVisible && leftMode == 1) {
+        [self refreshFileList];
+    }
     [self layoutPanes];
     [self scrollCharacterToTop:top];
     [self saveLayoutDefaults];
+}
+
+// ⌘⌥1：見出し一覧を出す。もう出ていれば左の欄を隠す
+- (IBAction)showHeadingList:(id)sender
+{
+    if (outlineVisible && (leftMode == 0 || diaryMode)) {
+        [self toggleOutlinePane:sender];
+        return;
+    }
+    [self setLeftMode:0];
+    if (!outlineVisible) {
+        [self toggleOutlinePane:sender];
+    }
+}
+
+// ⌘⌥3：原稿一覧を出す。もう出ていれば左の欄を隠す
+- (IBAction)showFileList:(id)sender
+{
+    if (diaryMode) {
+        return;
+    }
+    if (outlineVisible && leftMode == 1) {
+        [self toggleOutlinePane:sender];
+        return;
+    }
+    [self setLeftMode:1];
+    if (!outlineVisible) {
+        [self toggleOutlinePane:sender];
+    }
+    [[self window] makeFirstResponder:[(NSScrollView *)fileList documentView]];   // すぐ ↑↓ と Return で選べるように
 }
 
 - (IBAction)toggleCardPane:(id)sender
@@ -555,12 +698,29 @@ static NSString *AWFormatNumber(unsigned int n)
         return NO;   // 縦書きで読んでいる間は、本文を書き換える操作はしない
     }
     if (focusWindow != nil && (action == @selector(toggleOutlinePane:) || action == @selector(toggleCardPane:)
-                               || action == @selector(setGoal:))) {
+                               || action == @selector(setGoal:) || action == @selector(showHeadingList:)
+                               || action == @selector(showFileList:))) {
         return NO;   // 集中モードの間は使わない
     }
     if (action == @selector(toggleOutlinePane:)) {
         [item setTitle:outlineVisible ? AWStr("見出し一覧を隠す") : AWStr("見出し一覧を表示")];
         return YES;
+    }
+    if (action == @selector(showHeadingList:)) {
+        BOOL shown = outlineVisible && (leftMode == 0 || diaryMode);
+        [item setTitle:shown ? AWStr("見出し一覧を隠す") : AWStr("見出し一覧を表示")];
+        return YES;
+    }
+    if (action == @selector(showFileList:)) {
+        [item setTitle:(outlineVisible && leftMode == 1 && !diaryMode) ? AWStr("原稿一覧を隠す")
+                                                                       : AWStr("原稿一覧を表示")];
+        return !diaryMode;   // 日記は日付の一覧を使う
+    }
+    if (action == @selector(newManuscript:)) {
+        return !diaryMode && newFilePanel == nil && quickOpen == nil;
+    }
+    if (action == @selector(openQuickly:)) {
+        return readingView == nil && newFilePanel == nil && quickOpen == nil;
     }
     if (action == @selector(toggleCardPane:)) {
         [item setTitle:cardVisible ? AWStr("カード欄を隠す") : AWStr("カード欄を表示")];
@@ -1238,6 +1398,9 @@ static NSString *AWHeadingMark(int level)
         // 集中モードは終えずに、集中モードの画面を前に出し直す（終えるのは Esc・⌘⌃F・確認の画面が出るときだけ）
         [focusWindow performSelector:@selector(makeKeyAndOrderFront:) withObject:nil afterDelay:0];
     }
+    if (!diaryMode && leftMode == 1 && outlineVisible) {
+        [self refreshFileList];   // ほかのアプリや Finder で原稿が増えた・消えたかもしれない
+    }
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     if (diaryMode) {
         [ud setObject:@"diary" forKey:AW_KEY_LAST_MODE];
@@ -1327,6 +1490,8 @@ static NSString *AWHeadingMark(int level)
     if (diaryMode) {
         [self prepareDiary];
     }
+    [self applyLeftMode];
+    [self refreshFileList];
     [self updateHeadings];
     if (diaryMode) {
         // ウインドウが出てから、その日の終わり（続きを書く位置）へ移る
@@ -1364,6 +1529,7 @@ static NSString *AWHeadingMark(int level)
     [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];
     // 見出し一覧・カード欄・上の帯も、紙の色に合わせる（夜は全体を紺に）
     [outlineController applyAppearance];
+    [fileListController applyAppearance];
     [cardController applyAppearance];
     [splitView setNeedsDisplay:YES];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
@@ -1784,6 +1950,7 @@ static NSString *AWHeadingMark(int level)
     [outlineTimer release];
     outlineTimer = nil;
     [outlineController detach];
+    [fileListController detach];
     [cardController flushPendingSave];
     [cardController detach];
     [splitView setDelegate:nil];
@@ -1970,6 +2137,230 @@ static NSString *AWHeadingMark(int level)
 - (void)sheetWillBegin:(NSNotification *)notification
 {
     [self exitFocusMode];
+}
+
+#pragma mark 原稿一覧・原稿の切り替え（2026-12-15）
+
+- (NSString *)manuscriptFolder
+{
+    NSString *path = [[[self document] fileURL] path];
+    if (path != nil && ![AWDiary isDiaryFile:path]) {
+        return [path stringByDeletingLastPathComponent];
+    }
+    // まだ保存していない原稿：前回の原稿のフォルダ、無ければ「書類」
+    NSString *last = [[NSUserDefaults standardUserDefaults] stringForKey:AW_KEY_LAST_DOCUMENT];
+    if (last != nil && [[NSFileManager defaultManager] fileExistsAtPath:last]) {
+        return [last stringByDeletingLastPathComponent];
+    }
+    return [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
+}
+
+// 保存や「別名で保存」でファイルの名前・場所が変わったとき（題名を付け直すときに呼ばれる）。原稿一覧も直す
+- (void)synchronizeWindowTitleWithDocumentName
+{
+    [super synchronizeWindowTitleWithDocumentName];
+    [self refreshFileList];
+}
+
+- (void)openManuscript:(NSString *)path
+{
+    if (switchingFile || path == nil) {
+        return;
+    }
+    AWDocument *current = (AWDocument *)[self document];
+    NSString *currentPath = [[[current fileURL] path] stringByStandardizingPath];
+    if (currentPath != nil && [[path stringByStandardizingPath] isEqualToString:currentPath]) {
+        return;   // 今の原稿
+    }
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    NSURL *url = [NSURL fileURLWithPath:path];
+    NSDocument *target = [controller documentForURL:url];
+    if (target != nil) {
+        // もうほかのウインドウで開いている：そのウインドウを前に出す（今のウインドウはそのまま）
+        [[[target windowControllers] lastObject] showWindow:self];
+        return;
+    }
+
+    [self exitFocusMode];   // ウインドウを閉じて切り替えるので、先に集中モード・縦書きを終える
+    [self exitVerticalReading];
+
+    // 今の原稿を保存する（切り替えるたびに保存する。日記と同じ）。
+    // まだ保存していない原稿に何か書いてあれば、閉じずに残し、選んだ原稿は別のウインドウで開く
+    BOOL closeCurrent = YES;
+    NSError *error = nil;
+    if ([current fileURL] != nil) {
+        if ([current isDocumentEdited]
+            && ![current saveToURL:[current fileURL] ofType:[current fileType]
+                  forSaveOperation:NSSaveOperation error:&error]) {
+            if (error != nil) {
+                [current presentError:error];
+            }
+            return;
+        }
+    } else if ([current isDocumentEdited]) {
+        closeCurrent = NO;
+    }
+
+    target = [controller openDocumentWithContentsOfURL:url display:NO error:&error];
+    if (target == nil) {
+        if (error != nil) {
+            [controller presentError:error];
+        }
+        return;
+    }
+    if ([[target windowControllers] count] == 0) {
+        [target makeWindowControllers];
+    }
+    if (closeCurrent) {
+        NSWindowController *targetController = [[target windowControllers] lastObject];   // 型をはっきり書く
+        [[targetController window] setFrame:[[self window] frame] display:NO];   // 同じ場所・大きさに出す
+    }
+    [target showWindows];
+
+    if (closeCurrent) {
+        // 今のウインドウを閉じる。この処理の途中で閉じると落ちるので、ひと呼吸おく
+        switchingFile = YES;
+        [current performSelector:@selector(close) withObject:nil afterDelay:0];
+    }
+}
+
+// 原稿一覧で原稿が選ばれた
+- (void)fileList:(AWFileListController *)controller didChoosePath:(NSString *)path
+{
+    // 一覧のクリックの処理が終わってから切り替える（途中でウインドウを閉じると落ちるため）
+    [self performSelector:@selector(openManuscript:) withObject:path afterDelay:0];
+}
+
+// ⌘⇧O：原稿をすばやく開く
+- (IBAction)openQuickly:(id)sender
+{
+    if (quickOpen != nil || newFilePanel != nil || readingView != nil) {
+        return;
+    }
+    NSString *folder = [self manuscriptFolder];
+    NSArray *candidates = [AWQuickOpen candidatesForFolder:folder currentPath:[[[self document] fileURL] path]];
+    quickOpen = [[AWQuickOpen alloc] initWithCandidates:candidates folder:folder];
+    [quickOpen setDelegate:self];
+    [quickOpen beginSheetForWindow:[self window]];
+}
+
+- (void)quickOpen:(AWQuickOpen *)sender didChoosePath:(NSString *)path
+{
+    [quickOpen setDelegate:nil];
+    [quickOpen autorelease];   // まだ quickOpen の処理の途中なので、すぐには消さない
+    quickOpen = nil;
+    if (path != nil) {
+        [self performSelector:@selector(openManuscript:) withObject:path afterDelay:0];
+    }
+}
+
+// 「新規＋」：原稿一覧のフォルダに新しい原稿を作る。名前を聞く小さな画面を出す
+- (IBAction)newManuscript:(id)sender
+{
+    if (newFilePanel != nil || quickOpen != nil || diaryMode) {
+        return;
+    }
+    NSString *folder = [self manuscriptFolder];
+    newFilePanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 380, 168)
+                                              styleMask:NSTitledWindowMask
+                                                backing:NSBackingStoreBuffered
+                                                  defer:YES];
+    NSView *content = [newFilePanel contentView];
+
+    NSTextField *title = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 130, 340, 18)] autorelease];
+    [title setEditable:NO];
+    [title setSelectable:NO];
+    [title setBordered:NO];
+    [title setDrawsBackground:NO];
+    [title setFont:[NSFont boldSystemFontOfSize:13.0]];
+    [title setStringValue:AWStr("新しい原稿の名前")];
+    [content addSubview:title];
+
+    newFileField = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 98, 340, 22)] autorelease];
+    [newFileField setStringValue:AWStr("無題")];
+    [content addSubview:newFileField];
+
+    // どこに作るかと、.md の決まりを小さく添える（2 行目は、うまくいかなかったときの知らせにも使う）
+    NSTextField *note = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 52, 340, 40)] autorelease];
+    [note setEditable:NO];
+    [note setSelectable:NO];
+    [note setBordered:NO];
+    [note setDrawsBackground:NO];
+    [note setFont:[NSFont systemFontOfSize:10.0]];
+    [note setTextColor:[NSColor grayColor]];
+    [note setTag:100];
+    [note setStringValue:[NSString stringWithFormat:AWStr("フォルダ：%@\n名前の最後に .md を付けると Markdown のファイルになります。"),
+                                   [folder stringByAbbreviatingWithTildeInPath]]];
+    [content addSubview:note];
+
+    NSButton *cancel = [[[NSButton alloc] initWithFrame:NSMakeRect(186, 12, 90, 32)] autorelease];
+    [cancel setBezelStyle:NSRoundedBezelStyle];
+    [cancel setTitle:AWStr("キャンセル")];
+    [cancel setKeyEquivalent:@"\033"];   // esc
+    [cancel setTag:0];
+    [cancel setTarget:self];
+    [cancel setAction:@selector(newFileButtonClicked:)];
+    [content addSubview:cancel];
+
+    NSButton *create = [[[NSButton alloc] initWithFrame:NSMakeRect(276, 12, 90, 32)] autorelease];
+    [create setBezelStyle:NSRoundedBezelStyle];
+    [create setTitle:AWStr("作成")];
+    [create setKeyEquivalent:@"\r"];
+    [create setTag:1];
+    [create setTarget:self];
+    [create setAction:@selector(newFileButtonClicked:)];
+    [content addSubview:create];
+
+    [newFilePanel setInitialFirstResponder:newFileField];
+    [NSApp beginSheet:newFilePanel modalForWindow:[self window] modalDelegate:nil didEndSelector:NULL contextInfo:NULL];
+    [newFileField selectText:nil];   // 「無題」を選んでおき、そのまま打てば置き換わるように
+}
+
+- (void)closeNewFilePanel
+{
+    [NSApp endSheet:newFilePanel];
+    [newFilePanel orderOut:nil];
+    [newFilePanel autorelease];   // ボタンの処理の途中なので、すぐには消さない
+    newFilePanel = nil;
+    newFileField = nil;
+}
+
+- (void)newFileButtonClicked:(id)sender
+{
+    if ([sender tag] == 0) {
+        [self closeNewFilePanel];
+        return;
+    }
+    NSTextField *note = [[newFilePanel contentView] viewWithTag:100];
+    NSString *name = [[newFileField stringValue]
+                         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([name length] == 0 || [name hasPrefix:@"."]
+        || [name rangeOfString:@"/"].location != NSNotFound || [name rangeOfString:@":"].location != NSNotFound) {
+        NSBeep();
+        [note setTextColor:[NSColor redColor]];
+        [note setStringValue:AWStr("名前に「/」「:」は使えません。先頭に「.」も付けられません。")];
+        return;
+    }
+    // .txt・.md などが付いていなければ .txt にする
+    if (![AWFileListController isManuscriptPath:name]) {
+        name = [name stringByAppendingPathExtension:@"txt"];
+    }
+    NSString *path = [[self manuscriptFolder] stringByAppendingPathComponent:name];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        NSBeep();
+        [note setTextColor:[NSColor redColor]];
+        [note setStringValue:AWStr("同じ名前の原稿がもうあります。別の名前にしてください。")];
+        return;
+    }
+    if (![[NSData data] writeToFile:path atomically:YES]) {
+        NSBeep();
+        [note setTextColor:[NSColor redColor]];
+        [note setStringValue:AWStr("原稿を作れませんでした（フォルダに書き込めません）。")];
+        return;
+    }
+    [self closeNewFilePanel];
+    [self refreshFileList];
+    [self performSelector:@selector(openManuscript:) withObject:path afterDelay:0];
 }
 
 @end
