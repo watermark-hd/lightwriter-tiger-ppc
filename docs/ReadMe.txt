@@ -54,7 +54,8 @@ LightWriter 0.5.1
     その中に日記のフォルダを置いてください。
 
 ■ ご注意
-  フリーウェアです。現状のまま提供し、サポートはいたしません。
+  フリーウェアです。現状のまま提供するもので、動作の保証やサポートはありませんが、
+  ご意見・ご要望などがあれば Web サイト（https://oldmac.policy-log.jp/）から投稿してください。
   大切な文章は、ときどき別の場所にも保存してください。
 
 ----------------------------------------------------------------
@@ -110,4 +111,6 @@ sticky-note cards in the middle, and your text on the right.
   (diary folder/2026-11/2026-11-30.txt). To keep it private, put the diary folder
   in an encrypted disk image made with Disk Utility.
 
-Freeware. Provided as-is, with no support. Please keep backups of important writing.
+Freeware, provided as-is without warranty. There is no support, but comments and
+requests are welcome through the website (https://oldmac.policy-log.jp/).
+Please keep backups of important writing.

@@ -53,4 +53,7 @@ See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).
 
 ## License / ご注意
 
-Freeware. Provided as-is, with no support. フリーウェアです。現状のまま提供し、サポートはいたしません。
+Freeware, provided as-is without warranty. There is no support, but comments and requests are welcome
+through the website ([oldmac.policy-log.jp](https://oldmac.policy-log.jp/)).
+フリーウェアです。現状のまま提供するもので、動作の保証やサポートはありませんが、
+ご意見・ご要望などがあれば Web サイトから投稿してください。
