@@ -232,3 +232,10 @@
 "同じ名前の原稿がもうあります。別の名前にしてください。" = "A document with this name already exists. Please choose another name.";
 "原稿を作れませんでした（フォルダに書き込めません）。" = "Couldn’t create the document (the folder isn’t writable).";
 "開く" = "Open";
+
+/* フォーカス・タイプライター風スクロール（2026-12-16） */
+"フォーカス" = "Focus";
+"しない" = "Off";
+"今の文" = "Sentence";
+"今の段落" = "Paragraph";
+"タイプライター風スクロール" = "Typewriter Scrolling";

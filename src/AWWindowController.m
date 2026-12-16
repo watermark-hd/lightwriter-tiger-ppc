@@ -18,6 +18,7 @@
 #import "AWVerticalView.h"
 #import "AWFileList.h"
 #import "AWQuickOpen.h"
+#import "AWFocusHighlighter.h"
 
 // 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
 #define AW_OUTLINE_DELAY   0.5
@@ -59,6 +60,7 @@ typedef struct {
 #define AW_KEY_OUTLINE_WIDTH   @"AWOutlineWidth"
 #define AW_KEY_CARD_WIDTH      @"AWCardWidth"
 #define AW_KEY_LEFT_MODE       @"AWLeftPaneMode"   // 左の欄に出す一覧（0 見出し、1 原稿）
+#define AW_KEY_TYPEWRITER      @"AWTypewriter"     // タイプライター風スクロール（打っている行を画面の真ん中に）
 
 // 数字を 3 桁ごとにカンマで区切る（例：12345 → 12,345）
 static NSString *AWFormatNumber(unsigned int n)
@@ -114,6 +116,9 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)refreshFileList;
 - (void)newFileButtonClicked:(id)sender;
 - (void)closeNewFilePanel;
+- (void)textDidScroll:(NSNotification *)notification;
+- (void)updateTypewriterPadding;
+- (void)centerCaretLine;
 @end
 
 @implementation AWWindowController
@@ -127,6 +132,8 @@ static NSString *AWFormatNumber(unsigned int n)
                                  [NSNumber numberWithFloat:180.0], AW_KEY_OUTLINE_WIDTH,
                                  [NSNumber numberWithFloat:240.0], AW_KEY_CARD_WIDTH,
                                  [NSNumber numberWithInt:0], AW_KEY_LEFT_MODE,
+                                 [NSNumber numberWithInt:AW_FOCUS_NONE], AW_KEY_FOCUS_MODE,
+                                 [NSNumber numberWithBool:NO], AW_KEY_TYPEWRITER,
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
 }
@@ -181,6 +188,8 @@ static NSString *AWFormatNumber(unsigned int n)
     [fileListController release];
     [quickOpen setDelegate:nil];
     [quickOpen release];
+    [focusHighlighter detach];
+    [focusHighlighter release];
     [outlinePane release];
     [cardPane release];
     [textPane release];
@@ -490,6 +499,17 @@ static NSString *AWFormatNumber(unsigned int n)
     [scrollView setDocumentView:textView];
     [textView release];   // scrollView が持つ
 
+    // フォーカス（今の文・段落だけを濃く）。見えている部分のまわりにだけ色を付けるので、スクロールしたら付け直す
+    focusHighlighter = [[AWFocusHighlighter alloc] initWithTextView:textView];
+    [focusHighlighter setMode:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_FOCUS_MODE]];
+    [[scrollView contentView] setPostsBoundsChangedNotifications:YES];
+    // 型をはっきり書く（id のままだと、同じ名前の NSDistributedNotificationCenter の命令と区別できず警告が出る）
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(textDidScroll:)
+                   name:NSViewBoundsDidChangeNotification
+                 object:[scrollView contentView]];
+
     // スクロール時に「描いてある部分をずらしてコピー」しない。
     // Tiger では、裏で行の並べ直しが続いている間に速くスクロールすると、
     // コピーした部分と描き足した部分がずれて、文字が重なって見えることがあるため。
@@ -715,6 +735,15 @@ static NSString *AWFormatNumber(unsigned int n)
         [item setTitle:(outlineVisible && leftMode == 1 && !diaryMode) ? AWStr("原稿一覧を隠す")
                                                                        : AWStr("原稿一覧を表示")];
         return !diaryMode;   // 日記は日付の一覧を使う
+    }
+    if (action == @selector(setFocusMode:)) {
+        int current = [[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_FOCUS_MODE];
+        [item setState:([item tag] == current) ? NSOnState : NSOffState];
+        return readingView == nil;
+    }
+    if (action == @selector(toggleTypewriter:)) {
+        [item setState:[[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_TYPEWRITER] ? NSOnState : NSOffState];
+        return readingView == nil;
     }
     if (action == @selector(newManuscript:)) {
         return !diaryMode && newFilePanel == nil && quickOpen == nil;
@@ -1527,6 +1556,10 @@ static NSString *AWHeadingMark(int level)
                                                                     forKey:NSBackgroundColorAttributeName]];
     [textView setTextContainerInset:[AWDocument textInset]];
     [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];
+    // フォーカスとタイプライター風スクロール（メニューで変えたときも、この知らせで全部のウインドウに伝わる）
+    [focusHighlighter setMode:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_FOCUS_MODE]];
+    [focusHighlighter refresh];   // 紙の色が変わると薄い字の色も変わる
+    [self updateTypewriterPadding];
     // 見出し一覧・カード欄・上の帯も、紙の色に合わせる（夜は全体を紺に）
     [outlineController applyAppearance];
     [fileListController applyAppearance];
@@ -1841,6 +1874,21 @@ static NSString *AWHeadingMark(int level)
         [outlineController selectHeadingAtLocation:[textView selectedRange].location];
     }
     [self updateStatus];
+    // タイプライター風：キーを打って動いたときだけ、行を真ん中に（マウスのクリックでは画面を動かさない）
+    if ([[NSApp currentEvent] type] == NSKeyDown) {
+        [self centerCaretLine];
+    }
+    // フォーカスの色は、この打鍵の処理が全部終わってから付ける。
+    // 字を打っている最中（本文の書き換えが終わる前）に付けると、後の書き換えの処理で
+    // カーソルより後ろの色が外れてしまう（2026-12-16 に iBook で確かめた）
+    [NSObject cancelPreviousPerformRequestsWithTarget:focusHighlighter selector:@selector(update) object:nil];
+    [focusHighlighter performSelector:@selector(update) withObject:nil afterDelay:0];
+}
+
+// 本文がスクロールした：フォーカスの薄い色を、新しく見えた部分にも付ける
+- (void)textDidScroll:(NSNotification *)notification
+{
+    [focusHighlighter update];
 }
 
 #pragma mark 見出し・カードからのジャンプ
@@ -1951,6 +1999,7 @@ static NSString *AWHeadingMark(int level)
     outlineTimer = nil;
     [outlineController detach];
     [fileListController detach];
+    [focusHighlighter detach];
     [cardController flushPendingSave];
     [cardController detach];
     [splitView setDelegate:nil];
@@ -2137,6 +2186,69 @@ static NSString *AWHeadingMark(int level)
 - (void)sheetWillBegin:(NSNotification *)notification
 {
     [self exitFocusMode];
+}
+
+#pragma mark フォーカス・タイプライター風スクロール（2026-12-16）
+
+- (IBAction)setFocusMode:(id)sender
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:[sender tag] forKey:AW_KEY_FOCUS_MODE];
+    [AWDocument appearanceDidChange];   // 開いている全部のウインドウに伝える
+}
+
+- (IBAction)toggleTypewriter:(id)sender
+{
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    BOOL on = ![ud boolForKey:AW_KEY_TYPEWRITER];
+    [ud setBool:on forKey:AW_KEY_TYPEWRITER];
+    [AWDocument appearanceDidChange];
+    if (on) {
+        [self centerCaretLine];   // すぐ真ん中に寄せて、変わったことがわかるように
+    }
+}
+
+// タイプライター風のときは、本文の下に見えている高さの半分の余白を足す（最後の行も真ん中まで上げられるように）
+- (void)updateTypewriterPadding
+{
+    BOOL on = [[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_TYPEWRITER];
+    float height = [[[textView enclosingScrollView] contentView] bounds].size.height;
+    [(AWTextView *)textView setBottomPadding:on ? height * 0.5f : 0.0f];
+}
+
+// カーソルのある行が、本文欄の真ん中に来るようにスクロールする
+- (void)centerCaretLine
+{
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_TYPEWRITER] || readingView != nil) {
+        return;
+    }
+    [self updateTypewriterPadding];   // ウインドウの大きさや集中モードで、見えている高さが変わっているかもしれない
+
+    NSLayoutManager *layoutManager = [textView layoutManager];
+    unsigned int length = [[textView textStorage] length];
+    unsigned int location = [textView selectedRange].location;
+    NSRect lineRect;
+    NSRect extra = [layoutManager extraLineFragmentRect];
+    if (location >= length && !NSIsEmptyRect(extra)) {
+        lineRect = extra;   // 最後の改行のあとの、まだ字の無い行
+    } else if (length == 0 || [layoutManager numberOfGlyphs] == 0) {
+        return;
+    } else {
+        unsigned int index = MIN(location, length - 1);
+        NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(index, 1) actualCharacterRange:NULL];
+        lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphs.location effectiveRange:NULL];
+    }
+
+    NSScrollView *scrollView = [textView enclosingScrollView];
+    NSClipView *clip = [scrollView contentView];
+    NSRect bounds = [clip bounds];
+    float y = NSMidY(lineRect) + [textView textContainerOrigin].y - bounds.size.height * 0.5f;
+    float maxY = MAX(0, [textView frame].size.height - bounds.size.height);
+    y = floor(MIN(maxY, MAX(0, y)));
+    if (fabs(y - bounds.origin.y) < 1.0f) {
+        return;   // もう真ん中
+    }
+    [clip scrollToPoint:NSMakePoint(bounds.origin.x, y)];
+    [scrollView reflectScrolledClipView:clip];
 }
 
 #pragma mark 原稿一覧・原稿の切り替え（2026-12-15）

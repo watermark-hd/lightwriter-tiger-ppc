@@ -27,6 +27,30 @@
     [self setNeedsDisplay:YES];
 }
 
+- (float)bottomPadding
+{
+    return bottomPadding;
+}
+
+- (void)setBottomPadding:(float)padding
+{
+    padding = floor(MAX(0.0f, padding));
+    if (padding == bottomPadding) {
+        return;
+    }
+    bottomPadding = padding;
+    [self sizeToFit];   // 高さを計算し直させる（下の setConstrainedFrameSize: で余白が足される）
+}
+
+// NSTextView が、字の量に合わせて自分の高さを決めるときに呼ぶ。下の余白の分だけ高くする
+- (void)setConstrainedFrameSize:(NSSize)desiredSize
+{
+    if (bottomPadding > 0) {
+        desiredSize.height += bottomPadding;
+    }
+    [super setConstrainedFrameSize:desiredSize];
+}
+
 - (void)setThinText:(BOOL)flag
 {
     if (thinText != flag) {

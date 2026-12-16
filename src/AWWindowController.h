@@ -17,6 +17,7 @@
 @class AWFileListController;
 @class AWPaneHeader;
 @class AWQuickOpen;
+@class AWFocusHighlighter;
 
 @interface AWWindowController : NSWindowController
 {
@@ -80,6 +81,7 @@
     NSPanel *newFilePanel;             // 「新しい原稿」の名前を聞く小さな画面（出している間だけ）
     NSTextField *newFileField;
     AWQuickOpen *quickOpen;            // 「原稿をすばやく開く」の画面（出している間だけ）
+    AWFocusHighlighter *focusHighlighter; // 「フォーカス」：今の文・段落だけを濃くする（2026-12-16）
 }
 
 - (NSTextView *)textView;
@@ -125,6 +127,11 @@
 // 「編集 ＞ スペル ＞ 入力中にスペルチェック」。オン・オフを切り替えて覚えておく
 - (IBAction)toggleSpellChecking:(id)sender;
 - (BOOL)isInFocusMode;
+
+// 「表示 ＞ フォーカス ＞ しない／今の文／今の段落」（sender の tag が AW_FOCUS_NONE など）
+- (IBAction)setFocusMode:(id)sender;
+// 「表示 ＞ タイプライター風スクロール」。打っている行をいつも画面の真ん中に置く
+- (IBAction)toggleTypewriter:(id)sender;
 
 // 「表示 ＞ 縦書きで読む」。本文欄の場所に、文庫本のような縦書きのページを出す／横書きに戻る（Esc でも戻る）
 - (IBAction)toggleVerticalReading:(id)sender;

@@ -150,6 +150,17 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     item = AWAddItem(viewMenu, "カード欄を隠す", @selector(toggleCardPane:), @"2");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSAlternateKeyMask)];
     [viewMenu addItem:[NSMenuItem separatorItem]];
+    // フォーカス：今の文・段落だけを濃く、ほかを薄く（tag が AWFocusHighlighter.h の AW_FOCUS_…。処理は AWWindowController）
+    NSMenu *focusMenu = AWAddSubmenu(viewMenu, AWStr("フォーカス"));
+    item = AWAddItem(focusMenu, "しない", @selector(setFocusMode:), @"");
+    [item setTag:0];
+    item = AWAddItem(focusMenu, "今の文", @selector(setFocusMode:), @"");
+    [item setTag:1];
+    item = AWAddItem(focusMenu, "今の段落", @selector(setFocusMode:), @"");
+    [item setTag:2];
+    // 打っている行をいつも画面の真ん中に置く
+    AWAddItem(viewMenu, "タイプライター風スクロール", @selector(toggleTypewriter:), @"");
+    [viewMenu addItem:[NSMenuItem separatorItem]];
     // 画面いっぱいに本文だけを出す（⌘⌃F。Esc でも戻る）
     item = AWAddItem(viewMenu, "集中モード", @selector(toggleFocusMode:), @"f");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSControlKeyMask)];
