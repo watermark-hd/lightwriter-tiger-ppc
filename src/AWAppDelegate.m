@@ -26,7 +26,7 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
 
 @implementation AWAppDelegate
 
-// 「LightWriter について」：標準の画面に、作者・サイト（クリックで開く）・ご注意を足して出す
+// 「LightWriter について」：標準の画面に、作者・サイト（クリックで開く）・ご意見の送り先の案内を足して出す
 - (IBAction)showAboutPanel:(id)sender
 {
     NSMutableParagraphStyle *center = [[[NSMutableParagraphStyle alloc] init] autorelease];
@@ -45,7 +45,7 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     [link setObject:[NSNumber numberWithInt:NSUnderlineStyleSingle] forKey:NSUnderlineStyleAttributeName];
     [credits appendAttributedString:[[[NSAttributedString alloc] initWithString:AW_AUTHOR_URL attributes:link] autorelease]];
 
-    NSString *note = [NSString stringWithFormat:@"\n\n%@", AWStr("フリーウェアです。現状のまま提供し、サポートはいたしません。")];
+    NSString *note = [NSString stringWithFormat:@"\n\n%@", AWStr("サポートはありませんが、ご意見・ご要望などがあれば Web サイトから投稿してください。")];
     [credits appendAttributedString:[[[NSAttributedString alloc] initWithString:note attributes:plain] autorelease]];
 
     [NSApp orderFrontStandardAboutPanelWithOptions:[NSDictionary dictionaryWithObject:credits forKey:@"Credits"]];

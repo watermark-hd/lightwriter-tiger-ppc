@@ -1,5 +1,5 @@
-LightWriter 0.5
-================
+LightWriter 0.5.1
+==================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
 左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
@@ -59,8 +59,8 @@ LightWriter 0.5
 
 ----------------------------------------------------------------
 
-LightWriter 0.5
-===============
+LightWriter 0.5.1
+=================
 
 A lightweight long-form text editor for old and new Macs.
 Write reports, proposals, novels or a diary with an outline on the left,
