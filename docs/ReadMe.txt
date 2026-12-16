@@ -1,4 +1,4 @@
-LightWriter 0.4
+LightWriter 0.5
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
@@ -15,6 +15,7 @@ LightWriter 0.4
   ・ダウンロードしたものを初めて開くとき、開けないと言われたら、
     アプリを control ＋クリック →「開く」を選んでください。
   ・本文はふつうのテキストファイル（.txt、UTF-8）です。ほかのエディタでも開けます。
+    Markdown のファイル（.md）も開いて保存できます（「別名で保存」の「フォーマット」で選べます）。
   ・行の頭に「#」「##」「###」をつけた行が見出しになります（「書式」メニューでもつけられます）。
   ・カード（付箋）は「原稿名.txt.cards」という別のファイルに保存されます。
   ・表示は Mac の言語の設定で、日本語か英語に自動で切り替わります。
@@ -23,6 +24,16 @@ LightWriter 0.4
     環境設定でヒラギノ明朝などの日本語のフォントを選んでください（原稿用紙のマス目も日本語のフォントで合います）。
 
 ■ 便利な機能
+  ・原稿一覧（左の欄の上の「見出し｜原稿」の「原稿」、⌘⌥3）
+    今の原稿と同じフォルダにある原稿（.txt・.md）を並べます。クリックすると、今の原稿を保存してから
+    その原稿に切り替わります。右クリックで「名前順」「新しく書いた順」を選べます。
+    「新規＋」で、そのフォルダに新しい原稿を作れます。何本かの原稿を並行して書くときに便利です。
+  ・原稿をすばやく開く（「ファイル」メニュー、⌘⇧O）
+    名前の一部を打つと候補が絞られます。↑↓ で選んで Return で開きます。
+  ・フォーカス（「表示」メニュー →「フォーカス」→「今の文」「今の段落」）
+    カーソルのある文（段落）だけを濃く、ほかを薄く出します。書いている文に気持ちを集められます。
+  ・タイプライター風スクロール（「表示」メニュー）
+    キーを打つと、打っている行がいつも画面の真ん中に来ます。
   ・縦書きで読む（「表示」メニュー、⌘⌃T）
     原稿を文庫本のような縦書きのページにして読めます。
     ← か画面の左半分のクリックで次のページ、→ か右半分で前のページ、Esc で横書きに戻ります。
@@ -48,7 +59,7 @@ LightWriter 0.4
 
 ----------------------------------------------------------------
 
-LightWriter 0.4
+LightWriter 0.5
 ===============
 
 A lightweight long-form text editor for old and new Macs.
@@ -71,6 +82,7 @@ sticky-note cards in the middle, and your text on the right.
 
 - How it works
   Documents are plain UTF-8 .txt files, so any other editor can open them.
+  Markdown (.md) files open and save too (choose the Format when you use Save As).
   Lines starting with #, ## or ### are headings and appear in the outline
   (or use the Format menu). Click a heading to jump to it.
   Cards (sticky notes) stay visible while you write. Select some text and click
@@ -79,6 +91,13 @@ sticky-note cards in the middle, and your text on the right.
   Your work is backed up every 3 minutes (see Preferences).
 
 - Useful features
+  File list (the "Files" tab above the outline, Cmd-Opt-3): the documents in the same
+  folder. Click one to save the current document and switch to it. Right-click to sort
+  by name or by date modified; "New +" creates a document in that folder.
+  Open Quickly (File menu, Cmd-Shift-O): type part of a name, then Return.
+  Focus (View menu > Focus > Sentence / Paragraph): only the current sentence or
+  paragraph is dark; the rest fades.
+  Typewriter Scrolling (View menu): the line you are typing stays in the middle.
   Focus Mode (View menu, Cmd-Ctrl-F): only your text, full screen. Esc to return.
   Word Target (Format menu): set a goal for this document and watch the progress bar.
   Night colors (Preferences > Paper > Night): the text, outline and cards all turn

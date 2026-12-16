@@ -15,8 +15,12 @@ or grab `LightWriter-<version>.zip` from [Releases](https://github.com/watermark
 
 ## Features / 主な機能
 
-- Plain UTF-8 `.txt` documents. Lines starting with `#`, `##`, `###` are headings.
-  本文はふつうのテキストファイル。`#` で始まる行が見出しになり、左の一覧から飛べます。
+- Plain UTF-8 `.txt` (and `.md`) documents. Lines starting with `#`, `##`, `###` are headings.
+  本文はふつうのテキストファイル（.txt・.md）。`#` で始まる行が見出しになり、左の一覧から飛べます。
+- File list: the other documents in the same folder, one click to switch; Open Quickly (Cmd-Shift-O).
+  原稿一覧（同じフォルダの原稿をクリックで切り替え）と、名前を打って開く「原稿をすばやく開く」（⌘⇧O）。
+- Focus on the current sentence or paragraph, and typewriter scrolling.
+  今の文・段落だけを濃くする「フォーカス」と、タイプライター風スクロール。
 - Sticky-note cards linked to places in the text (saved as `name.txt.cards`).
   原稿全体で使う付箋（カード）。本文の場所に結びつけて、クリックで飛べます。
 - Diary mode (one file per day), focus mode (full screen, clock and battery), night colors,
@@ -42,7 +46,7 @@ the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make dist   # build/LightWriter-0.4.dmg
+make dist   # build/LightWriter-0.5.dmg
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).
