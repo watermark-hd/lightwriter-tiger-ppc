@@ -239,3 +239,7 @@
 "今の文" = "Sentence";
 "今の段落" = "Paragraph";
 "タイプライター風スクロール" = "Typewriter Scrolling";
+
+/* 「LightWriter について」（2026-12-16） */
+"作者：%@" = "By %@";
+"フリーウェアです。現状のまま提供し、サポートはいたしません。" = "Freeware. Provided as-is, with no support.";

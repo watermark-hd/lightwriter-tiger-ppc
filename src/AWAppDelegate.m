@@ -20,7 +20,36 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     return submenu;
 }
 
+// 「LightWriter について」に出す作者とサイト
+#define AW_AUTHOR_NAME  @"watermark_hd"
+#define AW_AUTHOR_URL   @"https://oldmac.policy-log.jp/"
+
 @implementation AWAppDelegate
+
+// 「LightWriter について」：標準の画面に、作者・サイト（クリックで開く）・ご注意を足して出す
+- (IBAction)showAboutPanel:(id)sender
+{
+    NSMutableParagraphStyle *center = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    [center setAlignment:NSCenterTextAlignment];
+    NSDictionary *plain = [NSDictionary dictionaryWithObjectsAndKeys:
+                              [NSFont systemFontOfSize:11.0], NSFontAttributeName,
+                              center, NSParagraphStyleAttributeName, nil];
+    NSMutableAttributedString *credits = [[[NSMutableAttributedString alloc]
+        initWithString:[NSString stringWithFormat:AWStr("作者：%@"), AW_AUTHOR_NAME] attributes:plain] autorelease];
+    [credits appendAttributedString:[[[NSAttributedString alloc] initWithString:@"\n" attributes:plain] autorelease]];
+
+    // サイトの URL（青い下線つきのリンク。クリックするとブラウザで開く）
+    NSMutableDictionary *link = [[plain mutableCopy] autorelease];
+    [link setObject:[NSURL URLWithString:AW_AUTHOR_URL] forKey:NSLinkAttributeName];
+    [link setObject:[NSColor blueColor] forKey:NSForegroundColorAttributeName];
+    [link setObject:[NSNumber numberWithInt:NSUnderlineStyleSingle] forKey:NSUnderlineStyleAttributeName];
+    [credits appendAttributedString:[[[NSAttributedString alloc] initWithString:AW_AUTHOR_URL attributes:link] autorelease]];
+
+    NSString *note = [NSString stringWithFormat:@"\n\n%@", AWStr("フリーウェアです。現状のまま提供し、サポートはいたしません。")];
+    [credits appendAttributedString:[[[NSAttributedString alloc] initWithString:note attributes:plain] autorelease]];
+
+    [NSApp orderFrontStandardAboutPanelWithOptions:[NSDictionary dictionaryWithObject:credits forKey:@"Credits"]];
+}
 
 - (IBAction)showPreferences:(id)sender
 {
@@ -70,7 +99,8 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
 
     // ---- アプリケーションメニュー（「LightWriter」）----
     NSMenu *appMenu = AWAddSubmenu(mainMenu, @"LightWriter");
-    AWAddItem(appMenu, "LightWriter について", @selector(orderFrontStandardAboutPanel:), @"");
+    item = AWAddItem(appMenu, "LightWriter について", @selector(showAboutPanel:), @"");
+    [item setTarget:self];
     [appMenu addItem:[NSMenuItem separatorItem]];
     item = AWAddItem(appMenu, "環境設定…", @selector(showPreferences:), @",");
     [item setTarget:self];
