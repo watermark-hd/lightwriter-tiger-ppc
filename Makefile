@@ -30,9 +30,11 @@ ENSTRINGS = $(APPDIR)/Contents/Resources/English.lproj/Localizable.strings
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
 JAINFO    = $(APPDIR)/Contents/Resources/Japanese.lproj/InfoPlist.strings
 ENINFO    = $(APPDIR)/Contents/Resources/English.lproj/InfoPlist.strings
-VERSION   = 0.5.1
-DMG       = build/LightWriter-$(VERSION).dmg
-ZIP       = build/LightWriter-$(VERSION).zip
+VERSION   = 0.6
+# 配布は 2 つ（2026-12-18）：この Tiger 版（10.4〜10.12 の人向け）と、新しい Mac 向け（make modern-zip、10.13 以降）
+ZIPNAME   = LightWriter-$(VERSION)-MacOSX10.4-10.12
+DMG       = build/$(ZIPNAME).dmg
+ZIP       = build/$(ZIPNAME).zip
 TESTDATA  = build/testdata.txt
 
 .PHONY: all run runtest testdata clean dist zip exporttest genkotest
@@ -126,10 +128,10 @@ dist: all
 # ditto で固めると、アプリの中の情報（実行できる印など）を失わずに zip にできる
 zip: all
 	rm -rf build/zip $(ZIP)
-	mkdir -p build/zip/LightWriter-$(VERSION)
-	cp -R $(APPDIR) build/zip/LightWriter-$(VERSION)/
-	(printf '\357\273\277'; cat docs/ReadMe.txt) > build/zip/LightWriter-$(VERSION)/ReadMe.txt   # BOM つき（上と同じ理由）
-	ditto -c -k --keepParent build/zip/LightWriter-$(VERSION) $(ZIP)
+	mkdir -p build/zip/$(ZIPNAME)
+	cp -R $(APPDIR) build/zip/$(ZIPNAME)/
+	(printf '\357\273\277'; cat docs/ReadMe.txt) > build/zip/$(ZIPNAME)/ReadMe.txt   # BOM つき（上と同じ理由）
+	ditto -c -k --keepParent build/zip/$(ZIPNAME) $(ZIP)
 	@echo "できました：$(ZIP)"
 
 # ================================================================

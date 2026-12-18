@@ -146,7 +146,6 @@
 "本文" = "Text";
 "本文で文章を選ぶか、見出しの下にカーソルを置いてから「リンク」を押してください。" = "Select some text, or put the cursor under a heading, then click \"Link\".";
 "本文で選んだ文章に結びつける（何も選んでいなければ、カーソルのある見出しに結びつける）" = "Link to the selected text (or to the heading at the cursor if nothing is selected)";
-"本文と結びついていません" = "Not linked to the text";
 "本文と結びつける" = "Link to Text";
 "本文に反映したらチェック" = "Check when done in the text";
 "本文の後ろに薄くマス目を敷く" = "For Japanese text and fonts";

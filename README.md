@@ -1,16 +1,16 @@
 # LightWriter
 
-A lightweight long-form text editor for PowerPC Macs (Mac OS X 10.4 Tiger and later).
-PowerPC の古い Mac でも快適に動く、長文（報告書・企画書・小説・日記）向けのテキストエディタです。
+A lightweight long-form text editor for old and new Macs: PowerPC on Mac OS X 10.4 Tiger up to Apple Silicon.
+PowerPC の古い Mac から Apple Silicon の Mac まで快適に動く、長文（報告書・企画書・小説・日記）向けのテキストエディタです。
 
 ![icon](resources/icon_1024.png)
 
 **Download:** get it from the project page at [oldmac.policy-log.jp/en/apps/lightwriter](https://oldmac.policy-log.jp/en/apps/lightwriter/),
-or grab `LightWriter-<version>.zip` from [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest)
+or grab a zip from [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest)
 (not the green "Code" button above, which only has the source).
 
 **ダウンロード:** 説明ページ [oldmac.policy-log.jp/ja/apps/lightwriter](https://oldmac.policy-log.jp/ja/apps/lightwriter/) から、
-または [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest) の `LightWriter-版.zip` をどうぞ
+または [Releases](https://github.com/watermark-hd/lightwriter-tiger-ppc/releases/latest) の zip をどうぞ
 (上の緑の「Code」ボタンはソースコードのみで、アプリは入っていません)。
 
 ## Features / 主な機能
@@ -29,24 +29,31 @@ or grab `LightWriter-<version>.zip` from [Releases](https://github.com/watermark
   with Aozora-style ruby (`漢字《かんじ》`). 縦書きの Word・RTF・原稿用紙 PDF に書き出し（ルビ対応）。
 - Automatic backups (every 3 minutes, 5 generations). 3 分ごとの自動バックアップ。
 - Read Vertically: the whole manuscript as paperback-style vertical pages. 縦書きで読む（文庫本風）。
+- Write Vertically (Mac OS X 10.7 or later), with 20/30/40 characters per line. 縦書きで書く（10.7 以降。1 行の字数を選べます）。
 - English and Japanese menus, chosen automatically from the Mac's language setting.
   In English: word count, 250 words per page, Palatino, and spell checking as you type.
   表示は Mac の言語の設定で日本語／英語に自動で切り替わります（英語では単語数・スペルチェック）。
 
 ## Requirements / 動作環境
 
-Mac OS X 10.4 Tiger – macOS 10.14 Mojave (PowerPC G4/G5, Intel). Universal Binary (ppc + i386).
-Does not run on Catalina or later.
+Two downloads with the same features and version number / 中身と版の番号が同じ 2 つの版があります:
+
+- `LightWriter-<version>-MacOSX10.4-10.12.zip`: Mac OS X 10.4 Tiger – macOS 10.12 Sierra (PowerPC G4/G5, Intel; ppc + i386).
+  Also for Core 2 Duo Macs on Snow Leopard or Lion. 10.4〜10.12 の Mac 向け（10.6・10.7 の Core 2 Duo の Mac も）。
+- `LightWriter-<version>-macOS10.13+.zip`: macOS 10.13 High Sierra and later (x86_64 + arm64, Intel and Apple Silicon).
+  10.13 High Sierra 以降の Mac 向け（Intel・Apple Silicon）。
 
 ## Building / ビルド
 
-Built on Tiger with Xcode 2.5 (`/usr/bin/gcc-4.0`, `MacOSX10.4u.sdk`). No Xcode project or nib files;
-the whole UI is built in code.
+The Tiger version is built on Tiger with Xcode 2.5 (`/usr/bin/gcc-4.0`, `MacOSX10.4u.sdk`);
+the macOS 10.13+ version is built from the same source with the Command Line Tools' clang (`make modern`).
+No Xcode project or nib files; the whole UI is built in code.
 
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make dist   # build/LightWriter-0.5.1.dmg
+make zip           # build/LightWriter-0.6-MacOSX10.4-10.12.zip (on Tiger)
+make modern-zip    # build/LightWriter-0.6-macOS10.13+.zip (on a recent Mac)
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).

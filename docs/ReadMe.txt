@@ -1,14 +1,17 @@
-LightWriter 0.5.1
-==================
+LightWriter 0.6
+================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
 左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
 
-■ 動く環境
-  Mac OS X 10.4 Tiger 〜 macOS 10.14 Mojave（PowerPC G4 / G5、Intel）
-  ※ macOS 10.13 High Sierra / 10.14 Mojave では、初めて開いたときに
-    「32 ビットのアプリケーション」という注意が出ることがあります。そのまま使えます。
-  ※ macOS 10.15 Catalina 以降では動きません。
+■ 動く環境（お使いの Mac に合わせて、2 つのうちどちらかをお選びください。中身と版の番号は同じです）
+  ・LightWriter-0.6-MacOSX10.4-10.12
+      Mac OS X 10.4 Tiger 〜 macOS 10.12 Sierra の Mac 向け（PowerPC G4 / G5、Intel）。
+      Core 2 Duo などの Intel Mac で 10.6 Snow Leopard・10.7 Lion を使っている方もこちらです。
+  ・LightWriter-0.6-macOS10.13+
+      macOS 10.13 High Sierra 以降の Mac 向け（Intel、Apple Silicon）。最新の macOS でも動きます。
+  ※ 10.4〜10.12 向けの版も 10.13 High Sierra・10.14 Mojave で動きますが、
+    「32 ビットのアプリケーション」という注意が出ます。10.13 以降は macOS10.13+ の版をおすすめします。
 
 ■ 使い方
   ・LightWriter.app を「アプリケーション」フォルダにドラッグしてください。
@@ -34,6 +37,9 @@ LightWriter 0.5.1
     カーソルのある文（段落）だけを濃く、ほかを薄く出します。書いている文に気持ちを集められます。
   ・タイプライター風スクロール（「表示」メニュー）
     キーを打つと、打っている行がいつも画面の真ん中に来ます。
+  ・縦書きで書く（「表示」メニュー。Mac OS X 10.7 Lion 以降）
+    本文をそのまま縦書きにして書けます。「表示」→「縦書きの 1 行の字数」で、
+    1 行を 20 字（原稿用紙）・30 字・40 字（文庫本くらい）にそろえられます。
   ・縦書きで読む（「表示」メニュー、⌘⌃T）
     原稿を文庫本のような縦書きのページにして読めます。
     ← か画面の左半分のクリックで次のページ、→ か右半分で前のページ、Esc で横書きに戻ります。
@@ -43,6 +49,8 @@ LightWriter 0.5.1
     Word（.docx）・RTF・原稿用紙（PDF）に書き出せます。縦書き・ルビにも対応しています。
   ・夜の配色（環境設定の「紙の色」→「夜（紺）」）
     本文・見出し一覧・カード欄がすべて紺の地に生成りの文字になります。暗い部屋でも目が疲れにくい配色です。
+  ・一覧の字の大きさ（環境設定の「一覧の字」）
+    見出し一覧・原稿一覧・カードの字を 12〜16 ポイントから選べます。
   ・スペルチェック（「編集」→「スペル」）
     英単語のつづりの間違いに赤い下線を引きます。日本語の表示では最初は切ってあり、
     「入力中にスペルチェック」で入れられます。
@@ -60,17 +68,20 @@ LightWriter 0.5.1
 
 ----------------------------------------------------------------
 
-LightWriter 0.5.1
-=================
+LightWriter 0.6
+===============
 
-A lightweight long-form text editor for old and new Macs.
+A lightweight long-form text editor for old and new Macs, from PowerPC to Apple Silicon.
 Write reports, proposals, novels or a diary with an outline on the left,
 sticky-note cards in the middle, and your text on the right.
 
-- Requirements
-  Mac OS X 10.4 Tiger to macOS 10.14 Mojave (PowerPC G4/G5, Intel).
-  High Sierra / Mojave may show a "32-bit app" notice once; it still works.
-  It does not run on macOS 10.15 Catalina or later.
+- Requirements (choose one of the two downloads; same features, same version)
+  LightWriter-0.6-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
+    (PowerPC G4/G5, Intel). Also for Core 2 Duo Macs on Snow Leopard or Lion.
+  LightWriter-0.6-macOS10.13+: macOS 10.13 High Sierra and later
+    (Intel, Apple Silicon), including the latest macOS.
+  The 10.4-10.12 version also runs on High Sierra and Mojave with a "32-bit app"
+  notice, but on 10.13 or later the macOS10.13+ version is recommended.
 
 - Getting started
   Drag LightWriter.app into your Applications folder.
@@ -105,6 +116,10 @@ sticky-note cards in the middle, and your text on the right.
   navy with cream letters, easy on the eyes in a dark room.
   Export (File menu): Word (.docx), RTF, and Japanese genko paper (PDF).
   Read Vertically (View menu, Cmd-Ctrl-T) and ruby (furigana) are for Japanese text.
+  Write Vertically (View menu, Mac OS X 10.7 Lion or later) edits Japanese text in
+  vertical lines; set 20, 30 or 40 characters per line in the View menu.
+  List text size (Preferences > List Text): 12 to 16 points for the outline,
+  file list and cards.
 
 - Diary
   File > Open Diary, then choose a folder. One file per day

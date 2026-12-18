@@ -88,10 +88,11 @@ NSString *AWCardColorName(int index)
     [checkbox release];
 
     // 削除ボタン（右上の ×）
-    deleteButton = [[NSButton alloc] initWithFrame:NSMakeRect(0, 4, 16, 16)];
+    // 小さくて押しにくかったので、字も押せる範囲も大きめにする（2026-12-18、開発者の希望）
+    deleteButton = [[NSButton alloc] initWithFrame:NSMakeRect(0, 4, 20, 20)];
     [deleteButton setBordered:NO];
     [deleteButton setTitle:AWStr("×")];
-    [deleteButton setFont:[NSFont systemFontOfSize:11.0]];
+    [deleteButton setFont:[NSFont systemFontOfSize:15.0]];
     [deleteButton setTarget:self];
     [deleteButton setAction:@selector(deleteClicked:)];
     [deleteButton setToolTip:AWStr("このカードを削除")];
@@ -216,7 +217,7 @@ NSString *AWCardColorName(int index)
 - (float)layoutForWidth:(float)width
 {
     float left = 26.0;
-    float textWidth = width - left - 42.0;   // 右は上下の矢印と × の分あける
+    float textWidth = width - left - 46.0;   // 右は上下の矢印と × の分あける
     if (textWidth < 40.0) {
         textWidth = 40.0;
     }
@@ -229,6 +230,9 @@ NSString *AWCardColorName(int index)
     if (textHeight < 16.0) {
         textHeight = 16.0;
     }
+    // 高さを整数にそろえる。小数のままだと下のカードの位置が画面の点の境目からずれ、
+    // 地の濃淡の帯の継ぎ目が細い横線（縞）に見えた（2026-12-18、High Sierra）
+    textHeight = ceil(textHeight);
     [textView setFrameSize:NSMakeSize(textWidth, textHeight)];
 
     // 文字の下に「リンク」ボタンと結びつき先
@@ -239,8 +243,9 @@ NSString *AWCardColorName(int index)
 
     float height = linkY + AW_LINK_ROW_HEIGHT + 6;
     [self setFrameSize:NSMakeSize(width, height)];
-    [deleteButton setFrameOrigin:NSMakePoint(width - 20.0, AW_TOP - 3)];
-    [moveStepper setFrameOrigin:NSMakePoint(width - 36.0, AW_TOP - 5)];
+    [deleteButton setFrameOrigin:NSMakePoint(width - 23.0, AW_TOP - 6)];
+    [moveStepper setFrameOrigin:NSMakePoint(width - 39.0, AW_TOP - 5)];
+    [[self window] invalidateCursorRectsForView:self];   // ボタンの場所が変わったので、ポインタの形の範囲も作り直す
     return height;
 }
 
@@ -270,6 +275,7 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     // 上から下へ、ごく薄いグラデーション（上がわずかに明るい）。Tiger には NSGradient が無いので細い帯を重ねる
     [NSGraphicsContext saveGraphicsState];
     [path addClip];
+    [[NSGraphicsContext currentContext] setShouldAntialias:NO];   // 帯の継ぎ目をぼかさない（縞にならないように）
     NSColor *top = [base blendedColorWithFraction:(night ? 0.10 : 0.45) ofColor:[NSColor whiteColor]];
     float height = NSHeight(bounds);
     float y;
@@ -311,10 +317,55 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     [delegate cardView:self dragWithEvent:event];
 }
 
-// 縁の上では、ポインタを「開いた手のひら」にする（つまめることがわかるように）
+// 縁の上では、ポインタを「開いた手のひら」にする（つまめることがわかるように）。
+// ボタンの上はふつうの矢印のままにする（× の上でも手のひらで押しにくかった。2026-12-18）。
+// 範囲が重なるとどちらの形になるか決まらないので、手のひらの範囲からボタンの場所を切り抜いて並べる
 - (void)resetCursorRects
 {
-    [self addCursorRect:[self bounds] cursor:[NSCursor openHandCursor]];
+    NSView *controls[5];
+    controls[0] = deleteButton;
+    controls[1] = moveStepper;
+    controls[2] = checkbox;
+    controls[3] = linkButton;
+    controls[4] = linkLabel;
+
+    NSRect pieces[64];
+    int count = 1, i, j;
+    pieces[0] = [self bounds];
+    for (i = 0; i < 5; i++) {
+        if (controls[i] == nil || [controls[i] isHidden]) {
+            continue;
+        }
+        NSRect cut = NSInsetRect([controls[i] frame], -2.0f, -2.0f);   // まわりも少し矢印にして押しやすく
+        NSRect next[64];
+        int nextCount = 0;
+        for (j = 0; j < count; j++) {
+            NSRect r = pieces[j];
+            NSRect hit = NSIntersectionRect(r, cut);
+            if (NSIsEmptyRect(hit)) {
+                if (nextCount < 64) next[nextCount++] = r;
+                continue;
+            }
+            // r から hit を除いた残り（下・上・左・右の帯）
+            NSRect band[4];
+            band[0] = NSMakeRect(NSMinX(r), NSMinY(r), NSWidth(r), NSMinY(hit) - NSMinY(r));
+            band[1] = NSMakeRect(NSMinX(r), NSMaxY(hit), NSWidth(r), NSMaxY(r) - NSMaxY(hit));
+            band[2] = NSMakeRect(NSMinX(r), NSMinY(hit), NSMinX(hit) - NSMinX(r), NSHeight(hit));
+            band[3] = NSMakeRect(NSMaxX(hit), NSMinY(hit), NSMaxX(r) - NSMaxX(hit), NSHeight(hit));
+            int k;
+            for (k = 0; k < 4; k++) {
+                if (!NSIsEmptyRect(band[k]) && nextCount < 64) next[nextCount++] = band[k];
+            }
+        }
+        for (j = 0; j < nextCount; j++) {
+            pieces[j] = next[j];
+        }
+        count = nextCount;
+    }
+    NSCursor *hand = [NSCursor openHandCursor];
+    for (j = 0; j < count; j++) {
+        [self addCursorRect:pieces[j] cursor:hand];
+    }
 }
 
 - (void)rightMouseDown:(NSEvent *)event

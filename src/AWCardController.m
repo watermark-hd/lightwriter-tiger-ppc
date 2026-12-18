@@ -336,8 +336,9 @@
                         color:red clickable:NO];
         break;
     default:
-        [cardView setLinkText:AWStr("本文と結びついていません")
-                        color:gray clickable:NO];
+        // 結びつきの無いカードは、思いつきを書き出したメモとしてふつうの状態なので、何も書かない
+        // （前は薄い灰色で「本文と結びついていません」と出していたが、使えないカードのように見えた。2026-12-18）
+        [cardView setLinkText:@"" color:gray clickable:NO];
         break;
     }
 }

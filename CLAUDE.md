@@ -37,7 +37,8 @@ Scrivener の「左に見出し一覧、右で本文を編集」という使い�
 | 確認用 | macOS 10.13 High Sierra | Intel MacBook |
 
 新しい Mac 向け（macOS 10.13 以降。64bit の Intel と Apple Silicon）は、同じソースから `make modern` で別にビルドする（2026-12-17）。
-配布は 2 つ（Tiger〜10.12 向け・10.13 以降向け）で、版の番号は同じにする。
+配布は 2 つ（Tiger〜10.12 向け・10.13 以降向け）で、版の番号は同じにする（0.6 から）。
+zip の名前は `LightWriter-版-MacOSX10.4-10.12.zip`（iBook で `make zip`）と `LightWriter-版-macOS10.13+.zip`（手元で `make modern-zip`）。ReadMe は 2 つで共通。
 
 ---
 
