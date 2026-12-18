@@ -17,6 +17,8 @@ LightWriter 0.6
   ・LightWriter.app を「アプリケーション」フォルダにドラッグしてください。
   ・ダウンロードしたものを初めて開くとき、開けないと言われたら、
     アプリを control ＋クリック →「開く」を選んでください。
+    macOS 15 Sequoia 以降では、一度開こうとしてから「システム設定」→「プライバシーとセキュリティ」を開き、
+    下の方の「LightWriter」の「このまま開く」を押してください（最初の 1 回だけです）。
   ・本文はふつうのテキストファイル（.txt、UTF-8）です。ほかのエディタでも開けます。
     Markdown のファイル（.md）も開いて保存できます（「別名で保存」の「フォーマット」で選べます）。
   ・行の頭に「#」「##」「###」をつけた行が見出しになります（「書式」メニューでもつけられます）。
@@ -86,6 +88,9 @@ sticky-note cards in the middle, and your text on the right.
 - Getting started
   Drag LightWriter.app into your Applications folder.
   If the Mac refuses to open it the first time, Control-click the app and choose "Open".
+  On macOS 15 Sequoia or later, try to open it once, then go to System Settings >
+  Privacy & Security, scroll down, and click "Open Anyway" next to LightWriter
+  (needed only the first time).
   The menus are in English or Japanese, following your Mac's language setting.
   In English, LightWriter counts words (250 words per page) and checks spelling as you type
   (Edit > Spelling). The default font is Palatino; change it in Preferences.

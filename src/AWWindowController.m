@@ -2337,6 +2337,15 @@ static NSString *AWHeadingMark(int level)
 // 夜のあいだだけ、macOS の「暗い地用の見た目」で描かせる（NSAppearance は 10.9 から。Tiger では何もしない）
 - (void)applyControlAppearance
 {
+    // 10.5〜10.9：メタル調のウインドウでは、切り替えボタンが自動で立体的な濃い形になり、
+    // 押していない方の字が夜の紺の上で読めなかった（2026-12-18、10.7 で開発者が確かめた）。
+    // ふつうの白い丸いボタンの形（NSSegmentStyleRounded = 1）にする。Tiger にはこの設定が無いので何もしない
+    double appKit = floor(NSAppKitVersionNumber);
+    if (appKit >= 949 && appKit < 1343                 // 949 が 10.5、1343 が 10.10
+        && [leftModeControl respondsToSelector:@selector(setSegmentStyle:)]) {
+        [leftModeControl setValue:[NSNumber numberWithInt:1] forKey:@"segmentStyle"];
+    }
+
     Class appearanceClass = NSClassFromString(@"NSAppearance");
     if (appearanceClass == nil || floor(NSAppKitVersionNumber) < 1343   // 1343 が 10.10
         || ![leftModeControl respondsToSelector:@selector(setAppearance:)]) {
