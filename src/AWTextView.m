@@ -49,7 +49,9 @@
     if (bottomPadding > 0 && !vertical) {
         desiredSize.height += bottomPadding;
     }
+    float fromRight = [self distanceFromVisibleRightEdge];   // 縦書きで、並べた分だけ幅が伸びても見ている場所を保つ
     [super setConstrainedFrameSize:desiredSize];
+    [self keepDistanceFromRightEdge:fromRight];
 }
 
 #pragma mark 縦書き（10.7 以降）
@@ -71,14 +73,90 @@
     NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:selector]];
     [invocation setSelector:selector];
     [invocation setArgument:&orientation atIndex:2];
+    vertical = flag;   // 切り替えの最中にも textContainerOrigin が呼ばれるので、先に印を付けておく
+    // setLayoutOrientation: は中で全文を並べてしまう（High Sierra の Core 2 Duo で 2 秒あまり。2026-12-18）。
+    // 切り替えの間だけ本文を外し、空の状態で切り替えてから付け直す。並べるのは、あとで見える所だけになる
+    NSLayoutManager *layoutManager = [self layoutManager];
+    NSTextStorage *storage = [[layoutManager textStorage] retain];
+    NSRange selection = [self selectedRange];
+    [storage removeLayoutManager:layoutManager];
     [invocation invokeWithTarget:self];
-    vertical = flag;
+    [storage addLayoutManager:layoutManager];
+    [storage release];
+    if (NSMaxRange(selection) <= [[self textStorage] length]) {
+        [self setSelectedRange:selection];
+    }
     [self setNeedsDisplay:YES];
 }
 
 - (BOOL)writesVertically
 {
     return vertical;
+}
+
+// 縦書きでは本文が右から始まるので、並べた分だけ本文欄の幅が伸びると、見ている場所が左右にずれる。
+// 右の端からの距離を保つように枠を動かし、見ている場所を変えない（縦書きで「裏で並べ続ける」をやめたため。2026-12-18）
+- (void)setFrameSize:(NSSize)size
+{
+    float fromRight = [self distanceFromVisibleRightEdge];
+    [super setFrameSize:size];
+    [self keepDistanceFromRightEdge:fromRight];
+}
+
+// 見ている右の端から、本文欄の右の端までの距離（縦書きでないときは -1）
+- (float)distanceFromVisibleRightEdge
+{
+    NSClipView *clip = (NSClipView *)[self superview];
+    if (!vertical || ![clip isKindOfClass:[NSClipView class]]) {
+        return -1;
+    }
+    return NSWidth([self frame]) - NSMaxX([clip bounds]);
+}
+
+- (void)keepDistanceFromRightEdge:(float)fromRight
+{
+    NSClipView *clip = (NSClipView *)[self superview];
+    if (fromRight < 0 || !vertical || ![clip isKindOfClass:[NSClipView class]]) {
+        return;
+    }
+    float visibleWidth = NSWidth([clip bounds]);
+    float x = NSWidth([self frame]) - fromRight - visibleWidth;
+    x = MIN(MAX(0, NSWidth([self frame]) - visibleWidth), MAX(0, x));
+    if (fabs(x - [clip bounds].origin.x) > 0.5) {
+        [clip scrollToPoint:NSMakePoint(x, [clip bounds].origin.y)];
+        if ([[clip superview] isKindOfClass:[NSScrollView class]]) {
+            [(NSScrollView *)[clip superview] reflectScrolledClipView:clip];
+        }
+    }
+}
+
+- (void)setClickTarget:(id)target action:(SEL)action
+{
+    clickTarget = target;
+    clickAction = action;
+}
+
+// NSTextView の mouseDown: は、ボタンを離すまで戻ってこない。戻ったあとで、ただのクリックだったか確かめる
+- (void)mouseDown:(NSEvent *)event
+{
+    [super mouseDown:event];
+    if (clickTarget != nil && [event clickCount] == 1 && [self selectedRange].length == 0
+        && ![self hasMarkedText]) {
+        [clickTarget performSelector:clickAction withObject:self];
+    }
+}
+
+// 本文の始まりの位置（余白の分だけずらす）。
+// 縦書きの NSTextView はこれを尋ねられるたびに全文の大きさを測り直し、10 万字を毎回並べ直していた
+// （1 字打つたびに数秒。2026-12-18、High Sierra の Core 2 Duo で開発者が気づき、手元で原因を確かめた）。
+// 縦書きでも答えは余白の大きさと同じなので、ここで答えて並べ直しをさせない
+- (NSPoint)textContainerOrigin
+{
+    if (vertical) {
+        NSSize inset = [self textContainerInset];
+        return NSMakePoint(inset.width, inset.height);
+    }
+    return [super textContainerOrigin];
 }
 
 - (void)setThinText:(BOOL)flag
@@ -135,6 +213,18 @@
 // 紙の色を塗り、マス目を描いてから、文字を描く（文字は NSTextView に任せる）
 - (void)drawRect:(NSRect)rect
 {
+    if (vertical) {
+        // 縦書きでは、見えている部分（と少しの余分）だけを描く。
+        // High Sierra では本文欄がレイヤーで描かれ、1 字打つたびに見えない部分まで描こうとして、
+        // そのために 10 万字近くを並べ直していた（1 字に約 2 秒。2026-12-18 に High Sierra で確かめた）。
+        // 見えていなかった部分は、スクロールしたときに描き直させる（AWWindowController の textDidScroll:）
+        NSRect visible = NSInsetRect([self visibleRect], 0, -NSHeight([self visibleRect]) * 0.25f);
+        rect = NSIntersectionRect(rect, visible);
+        if (NSIsEmptyRect(rect)) {
+            return;
+        }
+        NSRectClip(rect);   // NSTextView が rect の外まで描こうとしないように
+    }
     if (usesPaper && (gridColor != nil || thinText)) {
         [[self backgroundColor] set];
         NSRectFill(rect);
@@ -240,6 +330,62 @@
     [gridColor set];
     NSRectFillList(lines, n);
     free(lines);
+}
+
+@end
+
+#pragma mark - 本文欄のスクロールビュー
+
+@implementation AWTextScrollView
+
+- (void)setSideMargin:(float)margin
+{
+    if (fabs(margin - sideMargin) < 0.1) {
+        return;
+    }
+    sideMargin = margin;
+    [self tile];
+    [self setNeedsDisplay:YES];
+}
+
+- (float)sideMargin
+{
+    return sideMargin;
+}
+
+// 部品（中身の枠・スクロールバー）の配置。中身の枠だけ左右を sideMargin ずつ狭める（スクロールバーはそのまま）
+- (void)tile
+{
+    [super tile];
+    if (sideMargin > 0) {
+        NSClipView *clip = [self contentView];
+        NSRect frame = [clip frame];
+        float margin = MIN(sideMargin, floor((NSWidth(frame) - 100.0f) / 2));
+        if (margin > 0) {
+            frame.origin.x += margin;
+            frame.size.width -= margin * 2;
+            [clip setFrame:frame];
+        }
+    }
+}
+
+// 余白の部分を本文と同じ紙の色で塗る。
+// スクロールビューは自分の地を白で塗るので、先に任せてから、左右の余白だけを塗り直す
+- (void)drawRect:(NSRect)rect
+{
+    [super drawRect:rect];
+    id document = [self documentView];
+    if (sideMargin > 0 && [document respondsToSelector:@selector(backgroundColor)]) {
+        NSRect clipFrame = [[self contentView] frame];
+        NSRect bounds = [self bounds];
+        NSRect left = NSMakeRect(NSMinX(bounds), NSMinY(clipFrame),
+                                 NSMinX(clipFrame) - NSMinX(bounds), NSHeight(clipFrame));
+        NSRect right = NSMakeRect(NSMaxX(clipFrame), NSMinY(clipFrame),
+                                  NSMaxX(bounds) - NSMaxX(clipFrame), NSHeight(clipFrame));
+        [[document backgroundColor] set];
+        NSRectFill(NSIntersectionRect(rect, left));
+        NSRectFill(NSIntersectionRect(rect, right));
+    }
 }
 
 @end

@@ -200,6 +200,16 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSControlKeyMask)];
     // 本文欄そのものを縦書きにして書く（Mac OS X 10.7 以降だけ。Tiger〜10.6 では灰色）
     AWAddItem(viewMenu, "縦書きで書く", @selector(toggleVerticalLayout:), @"");
+    // 縦書きの 1 行の字数（小説の本を意識して書けるように。文庫本はおよそ 1 行 40 字）
+    NSMenu *charsMenu = AWAddSubmenu(viewMenu, AWStr("縦書きの 1 行の字数"));
+    item = AWAddItem(charsMenu, "20 字（原稿用紙）", @selector(setVerticalChars:), @"");
+    [item setTag:20];
+    item = AWAddItem(charsMenu, "30 字", @selector(setVerticalChars:), @"");
+    [item setTag:30];
+    item = AWAddItem(charsMenu, "40 字（文庫本くらい）", @selector(setVerticalChars:), @"");
+    [item setTag:40];
+    item = AWAddItem(charsMenu, "制限しない", @selector(setVerticalChars:), @"");
+    [item setTag:0];
 
     // ---- 書式 ----（tag が見出しの階層。0 は見出しをやめる。処理は AWWindowController の setHeadingLevel:）
     NSMenu *formatMenu = AWAddSubmenu(mainMenu, AWStr("書式"));

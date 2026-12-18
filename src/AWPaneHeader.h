@@ -14,6 +14,7 @@
 {
     NSTextField *titleField;
     float buttonsWidth;   // 右端に並べたボタンの合計の幅
+    NSColor *buttonColor; // ボタンの字に付けた色（10.10 以降。変わったときだけ付け直す）
 }
 
 - (id)initWithFrame:(NSRect)frame title:(NSString *)title;

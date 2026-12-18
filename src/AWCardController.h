@@ -25,6 +25,7 @@
 - (NSArray *)cardControllerHeadings:(AWCardController *)controller;      // 見出し（本文の順）
 - (NSRange)cardControllerSelection:(AWCardController *)controller;       // 本文の選択範囲
 - (void)cardController:(AWCardController *)controller jumpToRange:(NSRange)range;
+- (void)cardController:(AWCardController *)controller showRange:(NSRange)range;   // 本文をそこへ動かすが、入力は移さない
 - (void)cardControllerDidChangeCards:(AWCardController *)controller;     // 枚数やチェックが変わった
 @end
 

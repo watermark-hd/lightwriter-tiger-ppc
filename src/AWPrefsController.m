@@ -76,7 +76,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
 
 - (id)init
 {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 480, 318)
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 480, 352)
                                                    styleMask:(NSTitledWindowMask | NSClosableWindowMask)
                                                      backing:NSBackingStoreBuffered
                                                        defer:YES];
@@ -92,11 +92,11 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     NSView *content = [window contentView];
 
     // フォントの行
-    [content addSubview:AWMakeLabel(NSMakeRect(15, 276, 75, 17), AWStr("フォント："), NSRightTextAlignment)];
-    fontLabel = AWMakeLabel(NSMakeRect(95, 276, 260, 17), @"", NSLeftTextAlignment);
+    [content addSubview:AWMakeLabel(NSMakeRect(15, 310, 75, 17), AWStr("フォント："), NSRightTextAlignment)];
+    fontLabel = AWMakeLabel(NSMakeRect(95, 310, 260, 17), @"", NSLeftTextAlignment);
     [content addSubview:fontLabel];
 
-    NSButton *fontButton = [[NSButton alloc] initWithFrame:NSMakeRect(370, 266, 96, 32)];
+    NSButton *fontButton = [[NSButton alloc] initWithFrame:NSMakeRect(370, 300, 96, 32)];
     [fontButton setBezelStyle:NSRoundedBezelStyle];
     [fontButton setTitle:AWStr("変更…")];
     [fontButton setTarget:self];
@@ -105,8 +105,8 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [fontButton release];
 
     // 行間の行
-    [content addSubview:AWMakeLabel(NSMakeRect(15, 240, 75, 17), AWStr("行間："), NSRightTextAlignment)];
-    spacingPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 234, 100, 26) pullsDown:NO];
+    [content addSubview:AWMakeLabel(NSMakeRect(15, 274, 75, 17), AWStr("行間："), NSRightTextAlignment)];
+    spacingPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 268, 100, 26) pullsDown:NO];
     unsigned int i;
     for (i = 0; i < AW_SPACING_COUNT; i++) {
         [spacingPopup addItemWithTitle:[NSString stringWithFormat:@"%d pt", kSpacings[i]]];
@@ -120,8 +120,8 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [spacingPopup setToolTip:AWStr("行と行のすき間")];
 
     // 字間（字と字のすき間）。原稿用紙のマス目を出すときに、マスに余裕を持たせられる
-    [content addSubview:AWMakeLabel(NSMakeRect(198, 240, 62, 17), AWStr("字間："), NSRightTextAlignment)];
-    letterSpacingPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 234, 100, 26) pullsDown:NO];
+    [content addSubview:AWMakeLabel(NSMakeRect(198, 274, 62, 17), AWStr("字間："), NSRightTextAlignment)];
+    letterSpacingPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 268, 100, 26) pullsDown:NO];
     for (i = 0; i < AW_LETTER_SPACING_COUNT; i++) {
         // tag は 0.1 pt 単位（0.5 pt を整数でしまうため）
         [letterSpacingPopup addItemWithTitle:(kLetterSpacings[i] % 10 == 0)
@@ -136,8 +136,8 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [letterSpacingPopup release];
 
     // 紙の色と余白
-    [content addSubview:AWMakeLabel(NSMakeRect(15, 206, 75, 17), AWStr("紙の色："), NSRightTextAlignment)];
-    paperPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 200, 104, 26) pullsDown:NO];
+    [content addSubview:AWMakeLabel(NSMakeRect(15, 240, 75, 17), AWStr("紙の色："), NSRightTextAlignment)];
+    paperPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 234, 104, 26) pullsDown:NO];
     [paperPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("白"), AWStr("生成り"), AWStr("薄緑"),
                                                              AWStr("夜（紺）"), nil]];
     [paperPopup setToolTip:AWStr("「夜（紺）」は紺の地に生成りの文字。暗い部屋で目が疲れにくい")];
@@ -145,8 +145,8 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [paperPopup setAction:@selector(appearanceChanged:)];
     [content addSubview:paperPopup];
     [paperPopup release];
-    [content addSubview:AWMakeLabel(NSMakeRect(198, 206, 62, 17), AWStr("余白："), NSRightTextAlignment)];
-    marginPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 200, 100, 26) pullsDown:NO];
+    [content addSubview:AWMakeLabel(NSMakeRect(198, 240, 62, 17), AWStr("余白："), NSRightTextAlignment)];
+    marginPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(262, 234, 100, 26) pullsDown:NO];
     [marginPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("狭い"), AWStr("ふつう"), AWStr("広い"), nil]];
     [marginPopup setTarget:self];
     [marginPopup setAction:@selector(appearanceChanged:)];
@@ -154,18 +154,32 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [marginPopup release];
 
     // 原稿用紙のマス目（本文の後ろに薄く敷く）
-    [content addSubview:AWMakeLabel(NSMakeRect(15, 172, 75, 17), AWStr("罫線："), NSRightTextAlignment)];
-    gridPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 166, 170, 26) pullsDown:NO];
+    [content addSubview:AWMakeLabel(NSMakeRect(15, 206, 75, 17), AWStr("罫線："), NSRightTextAlignment)];
+    gridPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 200, 170, 26) pullsDown:NO];
     [gridPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("なし"), AWStr("原稿用紙（薄茶）"),
                                                             AWStr("原稿用紙（薄緑）"), nil]];
     [gridPopup setTarget:self];
     [gridPopup setAction:@selector(appearanceChanged:)];
     [content addSubview:gridPopup];
     [gridPopup release];
-    NSTextField *gridNote = AWMakeLabel(NSMakeRect(270, 172, 200, 17), AWStr("本文の後ろに薄くマス目を敷く"), NSLeftTextAlignment);
+    NSTextField *gridNote = AWMakeLabel(NSMakeRect(270, 206, 200, 17), AWStr("本文の後ろに薄くマス目を敷く"), NSLeftTextAlignment);
     [gridNote setTextColor:[NSColor grayColor]];
     [gridNote setFont:[NSFont systemFontOfSize:11.0]];
     [content addSubview:gridNote];
+
+    // 見出し一覧・原稿一覧・カードの字の大きさ（新しい Mac の細かい画面では 12 ポイントが小さく見えるため。2026-12-18）
+    [content addSubview:AWMakeLabel(NSMakeRect(15, 172, 75, 17), AWStr("一覧の字："), NSRightTextAlignment)];
+    paneFontPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 166, 170, 26) pullsDown:NO];
+    [paneFontPopup addItemsWithTitles:[NSArray arrayWithObjects:AWStr("標準（12 pt）"), AWStr("大きめ（13 pt）"),
+                                                                AWStr("もっと大きく（14 pt）"), AWStr("特大（16 pt）"), nil]];
+    [paneFontPopup setTarget:self];
+    [paneFontPopup setAction:@selector(appearanceChanged:)];
+    [content addSubview:paneFontPopup];
+    [paneFontPopup release];
+    NSTextField *paneNote = AWMakeLabel(NSMakeRect(270, 172, 200, 17), AWStr("見出し一覧・原稿一覧・カード"), NSLeftTextAlignment);
+    [paneNote setTextColor:[NSColor grayColor]];
+    [paneNote setFont:[NSFont systemFontOfSize:11.0]];
+    [content addSubview:paneNote];
 
     // バックアップ
     NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(15, 150, 450, 1)];
@@ -239,6 +253,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [paperPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_PAPER_COLOR]];
     [marginPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_TEXT_MARGIN]];
     [gridPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_GRID_LINES]];
+    [paneFontPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_PANE_FONT]];
 
     // バックアップの保存先（ホームは「~」で短く出す）
     [backupLabel setStringValue:[[AWBackup folder] stringByAbbreviatingWithTildeInPath]];
@@ -323,6 +338,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [ud setInteger:[paperPopup indexOfSelectedItem] forKey:AW_KEY_PAPER_COLOR];
     [ud setInteger:[marginPopup indexOfSelectedItem] forKey:AW_KEY_TEXT_MARGIN];
     [ud setInteger:[gridPopup indexOfSelectedItem] forKey:AW_KEY_GRID_LINES];
+    [ud setInteger:[paneFontPopup indexOfSelectedItem] forKey:AW_KEY_PANE_FONT];
     [AWDocument appearanceDidChange];
     // 夜とふだんを切り替えたときだけ、文字の色も塗り直す（本文全体の書式を付け直すので、少し時間がかかる）
     if (wasNight != [AWDocument isNightPaper]) {
@@ -340,6 +356,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [ud removeObjectForKey:AW_KEY_PAPER_COLOR];
     [ud removeObjectForKey:AW_KEY_TEXT_MARGIN];
     [ud removeObjectForKey:AW_KEY_GRID_LINES];
+    [ud removeObjectForKey:AW_KEY_PANE_FONT];
     [AWDocument appearanceDidChange];
     [self apply];
     [self updateControls];

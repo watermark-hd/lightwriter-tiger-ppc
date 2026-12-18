@@ -14,6 +14,7 @@
 #define AW_KEY_PAPER_COLOR      @"AWPaperColor"      // 紙の色（0 白、1 生成り、2 薄緑、3 夜＝紺の地に生成りの文字）
 #define AW_KEY_TEXT_MARGIN      @"AWTextMargin"      // 本文の余白（0 狭い、1 ふつう、2 広い）
 #define AW_KEY_GRID_LINES       @"AWGridLines"       // 本文の後ろの原稿用紙のマス目（0 なし、1 薄茶、2 薄緑）
+#define AW_KEY_PANE_FONT        @"AWPaneFontSize"    // 見出し一覧・原稿一覧・カードの字の大きさ（0 標準、1 大きめ、2 もっと大きく、3 特大）
 #define AW_KEY_SPELL_CHECK      @"AWSpellCheck"      // 入力中にスペルチェック（英語の表示では最初からオン）
 
 // フォント・行間の設定が変わったときに送られる知らせ
@@ -56,6 +57,7 @@ extern NSString *AWCardsDidReloadNotification;
 // 見出し一覧・カード欄・上の帯の色（夜は紺の濃さを少しずつ変える。ふだんは今までの白・灰色）
 + (NSColor *)outlineBackgroundColor;   // 見出し一覧の地
 + (NSColor *)paneTextColor;            // 見出し一覧の文字
++ (float)paneFontSize;                  // 見出し一覧・原稿一覧・カードの字の大きさ（ポイント）
 + (NSColor *)cardPaneColor;            // カード欄の地
 + (NSColor *)headerColor;              // 上の帯の地
 + (NSColor *)headerLineColor;          // 上の帯の下の線

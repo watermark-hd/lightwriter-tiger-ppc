@@ -1,9 +1,9 @@
 // AWCardView.h
 // カード（付箋）1 枚分の見た目。シンプルな四角（影やアニメーションは使わない）。
 //
-//  ┌─────────────●──────────────┐  ← 画鋲（つまむ目印）
+//  ┌─────────────≡──────────────┐  ← つまみ（ここや縁をつまんで並べ替える）
 //  │☐ 取引先には販路に対する利点を強調  × │
-//  │ [リンク] → 2.3 販路「御社の東北支店…」│  ← クリックで本文へ飛ぶ
+//  │ [リンク] → 2.3 販路「御社の東北支店…」│  ← カードのどこをクリックしても本文の結びつき先へ飛ぶ
 //  └──────────────────────────┘
 //  右クリック（control＋クリック）で「上へ移動」「下へ移動」「結びつきを解除」「削除」
 
@@ -20,6 +20,7 @@
 - (void)cardViewWantsLink:(AWCardView *)cardView;
 - (void)cardViewWantsUnlink:(AWCardView *)cardView;
 - (void)cardViewWantsJump:(AWCardView *)cardView;
+- (void)cardViewWantsQuietJump:(AWCardView *)cardView;   // カードの文字をクリックした：入力はカードのまま、本文の結びつき先を見せる
 - (NSUndoManager *)cardUndoManager;
 - (void)cardView:(AWCardView *)cardView wantsMoveBy:(int)delta;    // -1 で上へ、+1 で下へ
 - (BOOL)cardView:(AWCardView *)cardView canMoveBy:(int)delta;

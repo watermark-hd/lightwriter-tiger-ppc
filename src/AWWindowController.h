@@ -133,6 +133,7 @@
 // 「表示 ＞ タイプライター風スクロール」。打っている行をいつも画面の真ん中に置く
 - (IBAction)toggleTypewriter:(id)sender;
 - (IBAction)toggleVerticalLayout:(id)sender;   // 縦書きで書く（10.7 以降だけ）
+- (IBAction)setVerticalChars:(id)sender;       // 縦書きの 1 行の字数（tag が字数。0 は制限しない）
 
 // 「表示 ＞ 縦書きで読む」。本文欄の場所に、文庫本のような縦書きのページを出す／横書きに戻る（Esc でも戻る）
 - (IBAction)toggleVerticalReading:(id)sender;

@@ -18,7 +18,6 @@
 }
 @end
 
-#define AW_CARD_FONT_SIZE 12.0
 #define AW_LINK_FONT_SIZE 10.0
 #define AW_LINK_ROW_HEIGHT 16.0
 #define AW_TOP 13.0   // カードの上の余白（画鋲の分）
@@ -111,7 +110,7 @@ NSString *AWCardColorName(int index)
     [moveStepper setIntValue:1];
     [moveStepper setTarget:self];
     [moveStepper setAction:@selector(stepperClicked:)];
-    [moveStepper setToolTip:AWStr("このカードを上・下へ移動（カードの縁をつまんで動かすこともできます）")];
+    [moveStepper setToolTip:AWStr("このカードを上・下へ移動（上の ≡ や縁をつまんで動かすこともできます）")];
     [self addSubview:moveStepper];
     [moveStepper release];   // self が持つ
 
@@ -121,7 +120,7 @@ NSString *AWCardColorName(int index)
     [textView setImportsGraphics:NO];
     [textView setUsesFontPanel:NO];
     [textView setDrawsBackground:NO];
-    [textView setFont:[NSFont systemFontOfSize:AW_CARD_FONT_SIZE]];
+    [textView setFont:[NSFont systemFontOfSize:[AWDocument paneFontSize]]];   // 環境設定の「一覧の文字」
     [textView setContinuousSpellCheckingEnabled:[AWDocument spellCheckEnabled]];   // 本文と同じ設定（作ったときの）
     [textView setAllowsUndo:YES];
     [textView setTextContainerInset:NSMakeSize(0, 0)];
@@ -162,6 +161,9 @@ NSString *AWCardColorName(int index)
     [linkLabel setAction:@selector(linkLabelClicked:)];
     [self addSubview:linkLabel];
     [linkLabel release];
+
+    // カードの文字をクリックしても、本文の結びつき先を見せる（入力はカードのまま）
+    [(AWTextView *)textView setClickTarget:self action:@selector(textClicked:)];
 
     [self setLinkText:@"" color:[NSColor grayColor] clickable:NO];
     [self updateTextColor];
@@ -287,17 +289,14 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     [path setLineWidth:1.0];
     [path stroke];
 
-    // 画鋲（上の真ん中）：Aqua の青い玉に白い光と小さな影。ここをつまんで動かす目印
+    // つまみ（上の真ん中の、短い 3 本線「≡」）。ここをつまんで動かす目印。
+    // 前は Aqua の青い玉（画鋲）だったが、目立ちすぎると開発者が言ったので控えめにした（2026-12-18）
     float cx = floorf(NSWidth(bounds) / 2.0f);
-    NSRect pin = NSMakeRect(cx - 5.0f, 1.5f, 10.0f, 10.0f);
-    [[NSColor colorWithCalibratedWhite:0.0 alpha:0.22] set];
-    [[NSBezierPath bezierPathWithOvalInRect:NSOffsetRect(pin, 1.0f, 1.5f)] fill];
-    [[NSColor colorWithCalibratedRed:0.25 green:0.55 blue:0.95 alpha:1.0] set];
-    [[NSBezierPath bezierPathWithOvalInRect:pin] fill];
-    [[NSColor colorWithCalibratedRed:0.08 green:0.30 blue:0.70 alpha:1.0] set];
-    [[NSBezierPath bezierPathWithOvalInRect:pin] stroke];
-    [[NSColor colorWithCalibratedWhite:1.0 alpha:0.85] set];
-    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx - 3.0f, 3.0f, 4.0f, 3.0f)] fill];
+    [[base blendedColorWithFraction:0.45 ofColor:(night ? [NSColor whiteColor] : [NSColor darkGrayColor])] set];
+    int i;
+    for (i = 0; i < 3; i++) {
+        NSRectFill(NSMakeRect(cx - 7.0f, 3.0f + i * 3.0f, 14.0f, 1.0f));   // y=0 が上（isFlipped）
+    }
 }
 
 // control＋クリック（右クリック）でメニューを出す。
@@ -396,6 +395,10 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
 
 - (void)applyAppearance
 {
+    float size = [AWDocument paneFontSize];
+    if (fabs([[textView font] pointSize] - size) > 0.1) {
+        [textView setFont:[NSFont systemFontOfSize:size]];   // カードの高さは、このあと layoutList で直る
+    }
     [self updateTextColor];
     [self setNeedsDisplay:YES];
 }
@@ -459,6 +462,11 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
 - (void)linkLabelClicked:(id)sender
 {
     [delegate cardViewWantsJump:self];
+}
+
+- (void)textClicked:(id)sender
+{
+    [delegate cardViewWantsQuietJump:self];
 }
 
 #pragma mark 文字欄の delegate

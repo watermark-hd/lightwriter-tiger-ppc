@@ -169,7 +169,7 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
     [column setResizingMask:NSTableColumnAutoresizingMask];
     AWFileCell *cell = [[[AWFileCell alloc] initTextCell:@""] autorelease];
     [cell setEditable:NO];
-    [cell setFont:[NSFont systemFontOfSize:12.0]];
+    [cell setFont:[NSFont systemFontOfSize:[AWDocument paneFontSize]]];
     [cell setLineBreakMode:NSLineBreakByTruncatingTail];   // 長い名前は末尾を「…」に
     [column setDataCell:cell];
     [tableView addTableColumn:column];
@@ -177,7 +177,7 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
 
     [tableView setHeaderView:nil];
     [tableView setColumnAutoresizingStyle:NSTableViewUniformColumnAutoresizingStyle];
-    [tableView setRowHeight:18.0];   // 見出し一覧より少しゆったり
+    [tableView setRowHeight:[AWDocument paneFontSize] + 6.0f];   // 見出し一覧より少しゆったり（12 ポイントで 18）
     [tableView setAllowsMultipleSelection:NO];
     [tableView setAllowsEmptySelection:YES];
     [tableView setFocusRingType:NSFocusRingTypeNone];
@@ -270,6 +270,10 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
 {
     [tableView setBackgroundColor:[AWDocument outlineBackgroundColor]];
     [[tableView enclosingScrollView] setBackgroundColor:[AWDocument outlineBackgroundColor]];
+    float height = [AWDocument paneFontSize] + 6.0f;
+    if (fabs([tableView rowHeight] - height) > 0.1) {
+        [tableView setRowHeight:height];
+    }
     [tableView setNeedsDisplay:YES];
 }
 
@@ -371,7 +375,8 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
 {
     BOOL current = (row >= 0 && row < (int)[paths count]
                     && [[[paths objectAtIndex:row] stringByStandardizingPath] isEqualToString:currentPath]);
-    [cell setFont:current ? [NSFont boldSystemFontOfSize:12.0] : [NSFont systemFontOfSize:12.0]];
+    float size = [AWDocument paneFontSize];
+    [cell setFont:current ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size]];
     [cell setTextColor:[AWDocument paneTextColor]];
 }
 

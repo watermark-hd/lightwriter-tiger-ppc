@@ -33,10 +33,24 @@ static NSDictionary *sTextAttributes = nil;
                                  [NSNumber numberWithInt:0], AW_KEY_PAPER_COLOR,
                                  [NSNumber numberWithInt:1], AW_KEY_TEXT_MARGIN,
                                  [NSNumber numberWithInt:0], AW_KEY_GRID_LINES,
+                                 // 10.6 以降の Mac は画面が細かく、12 ポイントでは小さく見えるので、最初は「大きめ」にする
+                                 [NSNumber numberWithInt:(floor(NSAppKitVersionNumber) >= 1038) ? 1 : 0], AW_KEY_PANE_FONT,
                                  [NSNumber numberWithBool:!AWIsJapanese()], AW_KEY_SPELL_CHECK,
                                  [NSNumber numberWithInt:180], AW_KEY_BACKUP_INTERVAL,
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
+}
+
+// 夜の紺。shift を足すと少し明るく（＋）・暗く（−）なる（見出し一覧・帯などを本文と少し違う紺にするため）。
+// 10.6 以降は画面の明るさの扱い（ガンマ 2.2。Tiger は 1.8）が違い、同じ色でも薄く見えるので、
+// 10.6 以降では紺を濃くする（2026-12-18、High Sierra と新しい Mac で薄く見えると開発者が確かめた）
+static NSColor *AWNavy(float shift)
+{
+    float scale = (floor(NSAppKitVersionNumber) >= 1038) ? 0.70f : 1.0f;   // 1038 が 10.6
+    return [NSColor colorWithCalibratedRed:0.110f * scale + shift
+                                     green:0.145f * scale + shift
+                                      blue:0.255f * scale + shift
+                                     alpha:1.0];
 }
 
 + (NSColor *)paperColor
@@ -47,7 +61,7 @@ static NSDictionary *sTextAttributes = nil;
     case 2:
         return [NSColor colorWithCalibratedRed:0.945 green:0.972 blue:0.930 alpha:1.0];   // 薄緑
     case 3:
-        return [NSColor colorWithCalibratedRed:0.110 green:0.145 blue:0.255 alpha:1.0];   // 夜（アイコンの夜空のような紺）
+        return AWNavy(0.0f);   // 夜（アイコンの夜空のような紺）
     default:
         return [NSColor colorWithCalibratedRed:0.990 green:0.975 blue:0.930 alpha:1.0];   // 生成り（紙の色）
     }
@@ -90,14 +104,20 @@ void AWEndThinText(BOOL began)
 }
 
 // 夜の紺（紙の色と同じ）を少し暗く・明るくした色
-static NSColor *AWNavy(float shift)
-{
-    return [NSColor colorWithCalibratedRed:0.110f + shift green:0.145f + shift blue:0.255f + shift alpha:1.0];
-}
 
 + (NSColor *)outlineBackgroundColor
 {
     return [AWDocument isNightPaper] ? AWNavy(-0.015f) : [NSColor whiteColor];
+}
+
++ (float)paneFontSize
+{
+    switch ([[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_PANE_FONT]) {
+    case 1:  return 13.0;
+    case 2:  return 14.0;
+    case 3:  return 16.0;
+    default: return 12.0;
+    }
 }
 
 + (NSColor *)paneTextColor

@@ -76,6 +76,7 @@
 - (void)saveNow;
 - (void)deleteCard:(AWCard *)card;
 - (void)layoutListLater;
+- (void)jumpForCardView:(AWCardView *)cardView quietly:(BOOL)quietly;
 @end
 
 @implementation AWCardController
@@ -256,6 +257,7 @@
     for (i = 0; i < [cardViews count]; i++) {
         [(AWCardView *)[cardViews objectAtIndex:i] applyAppearance];
     }
+    [self layoutList];   // 字の大きさが変わると、カードの高さも変わる
     [self refreshLinks];
 }
 
@@ -475,16 +477,34 @@
 
 - (void)cardViewWantsJump:(AWCardView *)cardView
 {
+    [self jumpForCardView:cardView quietly:NO];
+}
+
+// カードの文字をクリックした：結びつき先があれば本文をそこへ動かす（入力はカードのまま。無ければ何もしない）
+- (void)cardViewWantsQuietJump:(AWCardView *)cardView
+{
+    [self jumpForCardView:cardView quietly:YES];
+}
+
+// quietly が YES なら、結びつき先が無くても音を鳴らさず、入力も本文へ移さない
+- (void)jumpForCardView:(AWCardView *)cardView quietly:(BOOL)quietly
+{
     NSString *text = [delegate cardControllerText:self];
     NSArray *headings = [delegate cardControllerHeadings:self];
     NSRange range;
     AWLinkStatus status = [AWCardLinker resolveCard:[cardView card] inText:text headings:headings range:&range];
     [self updateLinkOfCardView:cardView];
     if (status == AWLinkNone || status == AWLinkBroken) {
-        NSBeep();
+        if (!quietly) {
+            NSBeep();
+        }
         return;
     }
-    [delegate cardController:self jumpToRange:range];
+    if (quietly) {
+        [delegate cardController:self showRange:range];
+    } else {
+        [delegate cardController:self jumpToRange:range];
+    }
 }
 
 - (void)cardViewWantsDelete:(AWCardView *)cardView
@@ -594,7 +614,9 @@
         [listView setNeedsDisplay:YES];
     }
     if (!dragging) {
-        return;   // ただのクリック
+        // ただのクリック：カードのどこを押しても、本文の結びつき先へ飛ぶ（結びつきの無いカードなら何もしない）
+        [self jumpForCardView:cardView quietly:YES];
+        return;
     }
     [NSCursor pop];
     [(AWCardListView *)listView setLiftedRect:NSZeroRect];   // 影を消す

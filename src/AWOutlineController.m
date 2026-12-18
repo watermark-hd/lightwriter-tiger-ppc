@@ -139,7 +139,7 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     AWOutlineCell *cell = [[[AWOutlineCell alloc] initTextCell:@""] autorelease];
     [cell setEditable:YES];
     [column setDataCell:cell];
-    [cell setFont:[NSFont systemFontOfSize:12.0]];
+    [cell setFont:[NSFont systemFontOfSize:[AWDocument paneFontSize]]];
     [cell setLineBreakMode:NSLineBreakByTruncatingTail];   // 長い見出しは末尾を「…」に
     [outlineView addTableColumn:column];
     [outlineView setOutlineTableColumn:column];
@@ -467,10 +467,11 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
 - (void)outlineView:(NSOutlineView *)view willDisplayCell:(id)cell
      forTableColumn:(NSTableColumn *)column item:(id)item
 {
+    float size = [AWDocument paneFontSize];   // 環境設定の「一覧の文字」
     if ([(AWHeading *)item level] == 1) {
-        [cell setFont:[NSFont boldSystemFontOfSize:12.0]];
+        [cell setFont:[NSFont boldSystemFontOfSize:size]];
     } else {
-        [cell setFont:[NSFont systemFontOfSize:12.0]];
+        [cell setFont:[NSFont systemFontOfSize:size]];
     }
     if ([cell respondsToSelector:@selector(setTextColor:)]) {
         [(NSTextFieldCell *)cell setTextColor:[AWDocument paneTextColor]];
@@ -509,6 +510,11 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
 {
     [outlineView setBackgroundColor:[AWDocument outlineBackgroundColor]];
     [[outlineView enclosingScrollView] setBackgroundColor:[AWDocument outlineBackgroundColor]];   // 行の無い下の部分も
+    // 行の高さを字の大きさに合わせる（12 ポイントで 17。Tiger のいつもの高さ）
+    float height = [AWDocument paneFontSize] + 5.0f;
+    if (fabs([outlineView rowHeight] - height) > 0.1) {
+        [outlineView setRowHeight:height];
+    }
     [outlineView setNeedsDisplay:YES];
 }
 

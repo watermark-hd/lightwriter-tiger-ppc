@@ -62,6 +62,7 @@ typedef struct {
 #define AW_KEY_LEFT_MODE       @"AWLeftPaneMode"   // 左の欄に出す一覧（0 見出し、1 原稿）
 #define AW_KEY_TYPEWRITER      @"AWTypewriter"     // タイプライター風スクロール（打っている行を画面の真ん中に）
 #define AW_KEY_VERTICAL_LAYOUT @"AWVerticalLayout" // 縦書きで書く（10.7 以降だけ）
+#define AW_KEY_VERTICAL_CHARS  @"AWVerticalChars"  // 縦書きの 1 行の字数（0 なら制限しない）
 
 // 数字を 3 桁ごとにカンマで区切る（例：12345 → 12,345）
 static NSString *AWFormatNumber(unsigned int n)
@@ -122,8 +123,11 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)centerCaretLine;
 - (BOOL)writesVertically;
 - (void)applyLayoutOrientation;
+- (void)applyLineLength:(int)chars;
 - (void)scrollLineOffsetToTop:(float)y;
 - (float)lineOffsetOfCharacter:(unsigned int)location;
+- (void)applyControlAppearance;
+- (void)textPaneDidResize:(NSNotification *)notification;
 @end
 
 @implementation AWWindowController
@@ -140,6 +144,7 @@ static NSString *AWFormatNumber(unsigned int n)
                                  [NSNumber numberWithInt:AW_FOCUS_NONE], AW_KEY_FOCUS_MODE,
                                  [NSNumber numberWithBool:NO], AW_KEY_TYPEWRITER,
                                  [NSNumber numberWithBool:NO], AW_KEY_VERTICAL_LAYOUT,
+                                 [NSNumber numberWithInt:40], AW_KEY_VERTICAL_CHARS,
                                  nil];
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
 }
@@ -374,6 +379,7 @@ static NSString *AWFormatNumber(unsigned int n)
     [leftModeControl setLabel:AWStr("見出し") forSegment:0];
     [leftModeControl setLabel:AWStr("原稿") forSegment:1];
     [leftModeControl sizeToFit];
+    [self applyControlAppearance];   // 夜は暗い地用の見た目に（10.10 以降）
     [[leftModeControl cell] setToolTip:AWStr("この原稿の見出し一覧（⌘⌥1）") forSegment:0];
     [[leftModeControl cell] setToolTip:AWStr("同じフォルダの原稿の一覧（⌘⌥3）") forSegment:1];
     [leftModeControl setTarget:self];
@@ -461,7 +467,7 @@ static NSString *AWFormatNumber(unsigned int n)
 // 本文欄
 - (NSView *)makeTextPaneWithFrame:(NSRect)frame
 {
-    NSScrollView *scrollView = [[[NSScrollView alloc] initWithFrame:frame] autorelease];
+    NSScrollView *scrollView = [[[AWTextScrollView alloc] initWithFrame:frame] autorelease];
     [scrollView setBorderType:NSNoBorder];
     [scrollView setHasVerticalScroller:YES];
     [scrollView setHasHorizontalScroller:NO];
@@ -509,11 +515,16 @@ static NSString *AWFormatNumber(unsigned int n)
     focusHighlighter = [[AWFocusHighlighter alloc] initWithTextView:textView];
     [focusHighlighter setMode:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_FOCUS_MODE]];
     [[scrollView contentView] setPostsBoundsChangedNotifications:YES];
+    [[scrollView contentView] setPostsFrameChangedNotifications:YES];
     // 型をはっきり書く（id のままだと、同じ名前の NSDistributedNotificationCenter の命令と区別できず警告が出る）
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self
                selector:@selector(textDidScroll:)
                    name:NSViewBoundsDidChangeNotification
+                 object:[scrollView contentView]];
+    [center addObserver:self
+               selector:@selector(textPaneDidResize:)
+                   name:NSViewFrameDidChangeNotification
                  object:[scrollView contentView]];
 
     // スクロール時に「描いてある部分をずらしてコピー」しない。
@@ -780,6 +791,11 @@ static NSString *AWFormatNumber(unsigned int n)
     if (action == @selector(toggleTypewriter:)) {
         [item setState:[[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_TYPEWRITER] ? NSOnState : NSOffState];
         return readingView == nil && ![self writesVertically];   // 縦書きで書いている間は使わない
+    }
+    if (action == @selector(setVerticalChars:)) {
+        int current = [[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_VERTICAL_CHARS];
+        [item setState:([item tag] == current) ? NSOnState : NSOffState];
+        return [AWTextView canWriteVertically];
     }
     if (action == @selector(toggleVerticalLayout:)) {
         [item setState:[self writesVertically] ? NSOnState : NSOffState];
@@ -1582,6 +1598,10 @@ static NSString *AWHeadingMark(int level)
     [storage endEditing];
     [textView setTypingAttributes:attributes];
     [self applyFocusLayout];   // 字の大きさで、集中モードの本文の幅が変わる
+    if ([self writesVertically]) {
+        // 字の大きさで、縦書きの 1 行の長さが変わる
+        [self applyLineLength:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_VERTICAL_CHARS]];
+    }
     [textView scrollRangeToVisible:[textView selectedRange]];   // カーソルの位置を見失わないように
 
     NSLog(@"[AW] apply font: %.3f sec", AWNow() - start);
@@ -1591,6 +1611,7 @@ static NSString *AWHeadingMark(int level)
 - (void)appearanceDidChange:(NSNotification *)notification
 {
     [textView setBackgroundColor:[AWDocument paperColor]];
+    [[textView enclosingScrollView] setNeedsDisplay:YES];   // 縦書きの左右の余白も紙の色で塗り直す
     [(AWTextView *)textView setGridColor:[AWDocument gridColor]];
     [textView setInsertionPointColor:[AWDocument textColor]];
     [(AWTextView *)textView setThinText:[AWDocument isNightPaper]];   // 夜は字が太って見えないように
@@ -1606,6 +1627,7 @@ static NSString *AWHeadingMark(int level)
     // 見出し一覧・カード欄・上の帯も、紙の色に合わせる（夜は全体を紺に）
     [outlineController applyAppearance];
     [fileListController applyAppearance];
+    [self applyControlAppearance];
     [cardController applyAppearance];
     [splitView setNeedsDisplay:YES];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
@@ -1931,6 +1953,10 @@ static NSString *AWHeadingMark(int level)
 // 本文がスクロールした：フォーカスの薄い色を、新しく見えた部分にも付ける
 - (void)textDidScroll:(NSNotification *)notification
 {
+    if ([self writesVertically]) {
+        // 縦書きでは見えている部分だけを描いているので（AWTextView の drawRect:）、新しく見えた部分を描かせる
+        [textView setNeedsDisplayInRect:[textView visibleRect]];
+    }
     [focusHighlighter update];
 }
 
@@ -2014,6 +2040,12 @@ static NSString *AWHeadingMark(int level)
 {
     [self jumpToRange:range lineAtTop:NO];
     [[self window] makeFirstResponder:(readingView != nil) ? (NSView *)readingView : textView];
+}
+
+// カードの地や文字をクリックした：本文を結びつき先へ動かして選ぶが、入力はカード（や今の場所）のまま
+- (void)cardController:(AWCardController *)controller showRange:(NSRange)range
+{
+    [self jumpToRange:range lineAtTop:NO];
 }
 
 - (void)cardControllerDidChangeCards:(AWCardController *)controller
@@ -2219,12 +2251,14 @@ static NSString *AWHeadingMark(int level)
     if (kern != nil) {
         size += [kern floatValue];
     }
+    if ([self writesVertically]) {
+        // 縦書きの余白と行の長さは applyLineLength: で決める（1 行の字数の設定に合わせ、行を上下の真ん中に置く）
+        [self applyLineLength:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_VERTICAL_CHARS]];
+        [textView setNeedsDisplay:YES];
+        return;
+    }
     float column = size * AW_FOCUS_COLUMN_CHARS + 10;
     float width = [textPane frame].size.width - [NSScroller scrollerWidth];
-    if ([self writesVertically]) {
-        // 縦書きでは行が上から下へ進むので、行の長さは本文欄の高さで決める（本文欄の中の座標は 90 度回っている）
-        width = [textPane frame].size.height - [NSScroller scrollerWidth];
-    }
     float side = MAX(20.0, floor((width - column) / 2));
     [textView setTextContainerInset:NSMakeSize(side, 48)];
     [textView setNeedsDisplay:YES];
@@ -2299,6 +2333,23 @@ static NSString *AWHeadingMark(int level)
     [scrollView reflectScrolledClipView:clip];
 }
 
+// 10.10 以降の部品は透けて描かれるので、夜は紺の上で「見出し｜原稿」の字が暗く読めなかった（2026-12-18）。
+// 夜のあいだだけ、macOS の「暗い地用の見た目」で描かせる（NSAppearance は 10.9 から。Tiger では何もしない）
+- (void)applyControlAppearance
+{
+    Class appearanceClass = NSClassFromString(@"NSAppearance");
+    if (appearanceClass == nil || floor(NSAppKitVersionNumber) < 1343   // 1343 が 10.10
+        || ![leftModeControl respondsToSelector:@selector(setAppearance:)]) {
+        return;
+    }
+    id appearance = nil;   // nil ならウインドウと同じ（いつもの明るい見た目）
+    if ([AWDocument isNightPaper]) {
+        appearance = [appearanceClass performSelector:@selector(appearanceNamed:)
+                                           withObject:@"NSAppearanceNameVibrantDark"];
+    }
+    [leftModeControl performSelector:@selector(setAppearance:) withObject:appearance];
+}
+
 #pragma mark 縦書きで書く（10.7 以降。2026-12-17）
 
 - (BOOL)writesVertically
@@ -2321,18 +2372,24 @@ static NSString *AWHeadingMark(int level)
 {
     BOOL want = [[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_VERTICAL_LAYOUT]
                 && [AWTextView canWriteVertically];
+    int chars = [[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_VERTICAL_CHARS];
     if (want == [self writesVertically]) {
+        [self applyLineLength:want ? chars : 0];   // 字数の設定だけ変わったとき
         return;
     }
     unsigned int top = [self firstVisibleCharacter];
     NSScrollView *scrollView = [textView enclosingScrollView];
     [(AWTextView *)textView setBottomPadding:0];   // タイプライター風の余白は、縦書きでは使わない
-    // 縦書きのときは「必要な部分だけ並べる」をやめる。縦書きでは文章が右から左へ伸びるので、
-    // 手前の部分の並べ方の見積もりがあとで直るたびに、見ている場所がずれてしまうため（2026-12-17 に確かめた）
+    [self applyLineLength:0];   // 向きを変える前に、行の長さを本文欄の幅に戻しておく
+    // 縦書きのときは「必要な部分だけ並べる」をやめる。縦書きでこれを使うと、本文を書き換えたあと
+    // 並べ方の見積もりのやり直しが延々と続き、1 字ごとに数秒かかった（2026-12-18 に手元で確かめた）
     NSLayoutManager *layoutManager = [textView layoutManager];
     if ([layoutManager respondsToSelector:@selector(setAllowsNonContiguousLayout:)]) {
         [layoutManager setValue:[NSNumber numberWithBool:!want] forKey:@"allowsNonContiguousLayout"];
     }
+    // 縦書きのときは「裏で本文の最後まで並べ続ける」もやめ、見える所まで（とジャンプ先まで）だけ並べる。
+    // 続けると、1 字打つたびに打った所から最後までを並べ直し、Core 2 Duo では入力が何秒も遅れた（2026-12-18）
+    [layoutManager setBackgroundLayoutEnabled:!want];
     [(AWTextView *)textView setWritesVertically:want];
     // 縦書きは右から左へ読み進むので、スクロールバーを横に出す
     [scrollView setHasHorizontalScroller:want];
@@ -2347,11 +2404,94 @@ static NSString *AWHeadingMark(int level)
         frame.size.width = visible.width;
     }
     [textView setFrame:frame];
-    [textView sizeToFit];
+    [self applyLineLength:want ? chars : 0];
+    if (!want) {
+        // 縦書きでは呼ばない。全文を並べさせることになり、High Sierra の Core 2 Duo で切り替えに 3 秒かかった。
+        // 縦書きの本文欄は、並べた分だけ自然に伸びる
+        [textView sizeToFit];
+    }
     [self scrollCharacterToTop:top];
     [self updateTypewriterPadding];
     [self applyFocusLayout];
     [focusHighlighter refresh];
+}
+
+// 1 行の字数を chars 字にする（0 なら本文欄の幅いっぱい）。縦書きで使う（小説の 1 行の字数を意識して書けるように）。
+// 字数を決めておくと、ウインドウの大きさを変えても行を並べ直さなくてよいので、軽くもなる
+- (void)applyLineLength:(int)chars
+{
+    NSTextContainer *container = [textView textContainer];
+    float padding = [container lineFragmentPadding];
+    BOOL vertical = [self writesVertically];
+    AWTextScrollView *scrollView = (AWTextScrollView *)[textView enclosingScrollView];
+    NSSize baseInset = [AWDocument textInset];   // 横書きの余白（width が左右、height が上下）
+    NSSize inset = baseInset;
+    float width;
+
+    if (vertical) {
+        // 縦書きのあいだ本文欄の中の座標は 90 度回っているので、余白の width が見た目の上下、height が見た目の左右になる。
+        // 左右の余白は本文欄の中ではなく、スクロールビューの左右に付ける（スクロールした途中でも右の端に余白が残るように）。
+        // 広さは 1 行分（字の大きさ＋行間）。画面をなるべく広く使うため（2026-12-18、開発者の希望）
+        inset.height = 0;
+        NSDictionary *lineAttributes = [AWDocument defaultTextAttributes];
+        NSFont *lineFont = [lineAttributes objectForKey:NSFontAttributeName];
+        NSParagraphStyle *lineStyle = [lineAttributes objectForKey:NSParagraphStyleAttributeName];
+        float oneLine = (lineFont != nil) ? [lineFont pointSize] : 14.0f;   // nil に小数を尋ねない
+        if (lineStyle != nil) {
+            oneLine += [lineStyle lineSpacing];
+        }
+        oneLine = MIN(MAX(oneLine, 12.0f), baseInset.width);
+        [scrollView setSideMargin:(focusWindow != nil) ? 48.0f : floor(oneLine)];
+        float available = [scrollView contentSize].height;   // 見た目の高さ
+        float minimum = baseInset.height;   // 上下の余白の最小
+        if (chars > 0) {
+            NSDictionary *attributes = [AWDocument defaultTextAttributes];
+            NSFont *font = [attributes objectForKey:NSFontAttributeName];
+            float advance = (font != nil) ? [font pointSize] : 14.0;   // 縦書きの和文は 1 字が字の大きさの高さ
+            NSNumber *kern = [attributes objectForKey:NSKernAttributeName];   // 字間（nil に小数を尋ねない）
+            if (kern != nil) {
+                advance += [kern floatValue];
+            }
+            // ちょうど chars 字入り、chars + 1 字目は入らない長さ（半字分の余裕をとる）
+            width = advance * chars + padding * 2 + advance * 0.5f;
+            // 字が大きくて画面の高さに入りきらないときは、入る字数で折り返す（はみ出すと縦にはスクロールできないため）
+            width = MIN(width, available - minimum * 2);
+            width = MAX(width, 50.0f);
+            // 上下の余白を同じにして、行を真ん中に置く
+            inset.width = MAX(minimum, floor((available - width) / 2));
+            [container setWidthTracksTextView:NO];
+        } else {
+            inset.width = minimum;
+            width = MAX(available - inset.width * 2, 50.0f);
+            [container setWidthTracksTextView:YES];
+        }
+    } else {
+        [scrollView setSideMargin:0];
+        // 横書き：本文欄の幅に合わせる（集中モードの余白は、このあと applyFocusLayout が付け直す）
+        width = MAX(NSWidth([textView bounds]) - inset.width * 2, 50.0f);
+        [container setWidthTracksTextView:YES];
+    }
+    NSSize current = [textView textContainerInset];
+    if (fabs(current.width - inset.width) > 0.1 || fabs(current.height - inset.height) > 0.1) {
+        [textView setTextContainerInset:inset];
+    }
+    if (fabs([container containerSize].width - width) > 0.1) {
+        [container setContainerSize:NSMakeSize(width, FLT_MAX)];
+    }
+}
+
+// 本文欄の枠の大きさが変わった（ウインドウの大きさ・集中モード）：縦書きなら、行の長さと上下の余白を計算し直す
+- (void)textPaneDidResize:(NSNotification *)notification
+{
+    if ([self writesVertically]) {
+        [self applyLineLength:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_VERTICAL_CHARS]];
+    }
+}
+
+- (IBAction)setVerticalChars:(id)sender
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:[sender tag] forKey:AW_KEY_VERTICAL_CHARS];
+    [AWDocument appearanceDidChange];   // 開いている全部のウインドウに伝える
 }
 
 #pragma mark 原稿一覧・原稿の切り替え（2026-12-15）

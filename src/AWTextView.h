@@ -21,6 +21,8 @@
     BOOL drawingText;     // 文字を描いている最中（このあいだは「すき間なく塗る部品」と名乗らない）
     float bottomPadding;  // 本文の下に足す余白（タイプライター風スクロールで、最後の行も画面の真ん中まで上げられるように）
     BOOL vertical;        // 縦書きで書いているとき YES（10.7 以降だけ）
+    id clickTarget;       // ただのクリック（選ばずに押して離した）を知らせる先（カードの文字欄で使う。retain しない）
+    SEL clickAction;
 }
 
 // マス目の色を決める（nil でマス目なし）。紙の色を変えたときも呼ぶ
@@ -42,4 +44,21 @@
 - (void)setWritesVertically:(BOOL)flag;
 - (BOOL)writesVertically;
 
+// 縦書きで本文欄の幅が変わる前後に呼び、見ている場所（右の端からの距離）を保つ
+- (float)distanceFromVisibleRightEdge;
+- (void)keepDistanceFromRightEdge:(float)fromRight;
+
+// 文字を選ばずにクリックしたら、target に action を送る（カードの文字をクリックしたら本文の結びつき先を見せるため）
+- (void)setClickTarget:(id)target action:(SEL)action;
+
+@end
+
+// 本文欄のスクロールビュー。縦書きのとき、本文の左右に紙の色の余白（sideMargin）を常に残す。
+// （本文欄の中の余白だけだと、スクロールした途中では行が欄の右の端で切れて、余白が無いように見えた。2026-12-18）
+@interface AWTextScrollView : NSScrollView
+{
+    float sideMargin;   // 左右の余白（0 なら無し。横書きでは 0）
+}
+- (void)setSideMargin:(float)margin;
+- (float)sideMargin;
 @end

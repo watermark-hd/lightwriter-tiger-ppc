@@ -38,7 +38,7 @@
 "《》のルビをふりがなにする（漢字《かんじ》｜親文字《おやもじ》）" = "Turn 漢字《かんじ》 into ruby (furigana)";
 "「夜（紺）」は紺の地に生成りの文字。暗い部屋で目が疲れにくい" = "\"Night\" is cream text on navy, easy on the eyes in a dark room";
 "この Mac には zip（ファイルをまとめる道具）が見つかりませんでした。" = "The zip tool was not found on this Mac.";
-"このカードを上・下へ移動（カードの縁をつまんで動かすこともできます）" = "Move this card up or down (you can also drag its edge)";
+"このカードを上・下へ移動（上の ≡ や縁をつまんで動かすこともできます）" = "Move this card up or down (you can also drag the ≡ at the top or its edge)";
 "このカードを削除" = "Delete this card";
 "このカードを削除しますか？" = "Delete this card?";
 "このフォルダにする" = "Choose";
@@ -173,6 +173,11 @@
 "編集" = "Edit";
 "縦書きで読む" = "Read Vertically";
 "縦書きで書く" = "Write Vertically";
+"縦書きの 1 行の字数" = "Characters per Vertical Line";
+"20 字（原稿用紙）" = "20 (Manuscript Paper)";
+"30 字" = "30";
+"40 字（文庫本くらい）" = "40 (Paperback)";
+"制限しない" = "No Limit";
 "罫線：" = "Grid:";
 "色" = "Color";
 "薄緑" = "Light green";
@@ -244,3 +249,9 @@
 /* 「LightWriter について」（2026-12-16） */
 "作者：%@" = "By %@";
 "サポートはありませんが、ご意見・ご要望などがあれば Web サイトから投稿してください。" = "There is no support, but comments and requests are welcome through the website.";
+"一覧の字：" = "List Text:";
+"標準（12 pt）" = "Standard (12 pt)";
+"大きめ（13 pt）" = "Larger (13 pt)";
+"もっと大きく（14 pt）" = "Even Larger (14 pt)";
+"特大（16 pt）" = "Largest (16 pt)";
+"見出し一覧・原稿一覧・カード" = "Headings, files and cards";
