@@ -36,7 +36,8 @@ Scrivener の「左に見出し一覧、右で本文を編集」という使い�
 | 動作対象 | Mac OS X 10.4 〜 10.14 | 古い Intel Mac（32bit の i386 で動作） |
 | 確認用 | macOS 10.13 High Sierra | Intel MacBook |
 
-Apple Silicon 向けは後の段階で別にビルドする（今はやらない）。
+新しい Mac 向け（macOS 10.13 以降。64bit の Intel と Apple Silicon）は、同じソースから `make modern` で別にビルドする（2026-12-17）。
+配布は 2 つ（Tiger〜10.12 向け・10.13 以降向け）で、版の番号は同じにする。
 
 ---
 
@@ -68,6 +69,16 @@ LDFLAGS = $(ARCHS) -isysroot $(SDK) -mmacosx-version-min=10.4 -framework Cocoa
 ```
 - 1 つのアプリに PPC 版と Intel 版を同梱する（Universal Binary）。
 - Makefile のターゲット：`make`（ビルド）、`make run`（起動）、`make clean`、`make dist`（配布用 dmg 作成）
+
+### 新しい Mac 向けのビルド（手元の新しい Mac で。2026-12-17）
+- `make modern`（build/modern/LightWriter.app）、`make modern-run`、`make modern-zip`。
+  Command Line Tools の clang で x86_64 と arm64 を作り、`-fno-objc-arc`（retain／release のまま）、10.13 以降。
+- ソースは Tiger 版と同じ。64bit でも壊れないように、次の決まりを守る：
+  - Cocoa から呼ばれるメソッド（delegate・data source）の数は `NSInteger`／`NSUInteger`、小数は `CGFloat` で書く
+    （10.4 SDK に無い型の名前は AWCommon.h で決めている）。
+  - `getLineStart:end:contentsEnd:forRange:` に渡す変数と、`NSNotFound` を入れる変数は `NSUInteger` にする。
+  - `NSLog` で数を出すときは `(unsigned int)` などに型を合わせる。
+- 手元の Mac で試すときは `open -g`（奥に開く）で開き、キー入力はしない。
 
 ### .app の組み立て（nib なしで作る）
 ```
@@ -118,11 +129,18 @@ Objective-C は **1.0 の書き方** で書く。
 | `NSRegularExpression`（10.7〜） | `NSString` の検索メソッドで地道に処理 |
 | `enumerateLinesUsingBlock:` など block 系メソッド | `getLineStart:end:contentsEnd:forRange:` |
 | `setAllowsNonContiguousLayout:`（10.5〜） | Tiger では使えない（下の注意を参照） |
-| 縦書き系（`setLayoutOrientation:` など 10.7〜） | 縦書きは書き出し時に自前で描画する |
+| 縦書き系（`setLayoutOrientation:` など 10.7〜） | 書き出し・「縦書きで読む」は自前で描画する。「縦書きで書く」は 10.7 以降だけ（下の注意） |
 
 **10.5 以降で速くなる機能について：**
 `setAllowsNonContiguousLayout:` は長文の表示を速くするが Tiger には無い。
 `respondsToSelector:` で確認し、**使える OS のときだけ呼ぶ**。Tiger でも動くことを常に優先する。
+
+**「縦書きで書く」（2026-12-17）：** 本文欄を `setLayoutOrientation:` で縦書きにする。Tiger 用の部品でも、
+`[NSTextView instancesRespondToSelector:]` で確かめて NSInvocation で呼ぶ（AWTextView の setWritesVertically:）。Tiger〜10.6 ではメニューが灰色。
+- 縦書きのあいだ本文欄の中の座標は 90 度回る（行の位置 y は右から左へ）。スクロールは AWWindowController の
+  `scrollLineOffsetToTop:` を通す（枠の左端 = 全体の幅 − y − 見えている幅）。
+- 縦書きのあいだは「必要な部分だけ並べる」（allowsNonContiguousLayout）を切る。見積もりが直るたびに見ている場所がずれるため。
+- タイプライター風スクロールは縦書きでは使わない。原稿用紙のマス目・フォーカスはそのまま縦書きでも合う。
 
 **メモリ管理：** 手動なので、`alloc` / `copy` / `retain` したものは必ず `release` する。
 新しいクラスを作ったら、`dealloc` で後片付けを書くこと。
@@ -338,7 +356,7 @@ PPC_edit/
     AWCardLinker.h/.m      ← カードと本文の結びつき（独立クラス）
     AWPaneHeader.h/.m      ← 見出し一覧・カード欄の上の細い帯（題名と「追加＋」）
     AWFocusWindow.h/.m     ← 集中モードの画面いっぱいのウインドウと、上の帯（字数・時計・電池）
-    AWTextView.h/.m        ← 本文欄（NSTextView に、後ろに薄く敷く原稿用紙のマス目を足したもの）
+    AWTextView.h/.m        ← 本文欄（NSTextView に、後ろに薄く敷く原稿用紙のマス目と、10.7 以降の縦書きの切り替えを足したもの）
     AWDiary.h/.m           ← 日記モードの決まり（日記フォルダ／1 日 1 ファイル／今日のページ）
     AWBackup.h/.m          ← 自動バックアップ（3 分ごと・日付つき 5 世代・もう 1 か所）
     AWDocxExporter.h/.m    ← Word（.docx）書き出し（独立クラス。A4 縦書き／文庫風／A4 横書き）
@@ -383,7 +401,7 @@ PPC_edit/
    - 1 マス 1 文字で配置。句読点は右上へ寄せ、「ー」「（）」「……」などは回転。
    - 「プレビュー」ボタン＝今の章だけを PDF にして表示（リアルタイムプレビューは作らない）。
 5. **第 5 段階**：ルビ変換（済：Word・RTF・原稿用紙 PDF。書き出しの「《》のルビをふりがなにする」）、シナリオ書式（柱・ト書き・セリフ）、文庫風レイアウト（済：Word・RTF の書き出し）
-6. **第 6 段階**：Apple Silicon / 新しい Intel Mac 向けビルド（最新の Xcode で別にビルド）
+6. **第 6 段階**：Apple Silicon / 新しい Intel Mac 向けビルド（2026-12-17 に開始：`make modern`。10.7 以降で「縦書きで書く」）
 
 ---
 

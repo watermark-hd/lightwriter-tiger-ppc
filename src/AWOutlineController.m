@@ -152,8 +152,8 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     [outlineView setAllowsEmptySelection:YES];
     [outlineView setFocusRingType:NSFocusRingTypeNone];
     [outlineView setBackgroundColor:[AWDocument outlineBackgroundColor]];
-    [outlineView setDataSource:self];
-    [outlineView setDelegate:self];
+    [outlineView setDataSource:(id)self];
+    [outlineView setDelegate:(id)self];
     [outlineView setTarget:self];
     [outlineView setAction:@selector(rowClicked:)];
     [outlineView setDoubleAction:@selector(rowDoubleClicked:)];
@@ -246,7 +246,7 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     unsigned int i;
     for (i = 0; i < count; i++) {
         AWHeading *item = [items objectAtIndex:i];
-        if ([[item children] count] == 0) {
+        if ([[(AWHeading *)item children] count] == 0) {
             continue;
         }
         if ([collapsedPaths containsObject:[item path]]) {
@@ -399,25 +399,25 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
 
 #pragma mark 一覧に表示する中身（データソース）
 
-- (int)outlineView:(NSOutlineView *)view numberOfChildrenOfItem:(id)item
+- (NSInteger)outlineView:(NSOutlineView *)view numberOfChildrenOfItem:(id)item
 {
     if (item == nil) {
         return [rootHeadings count];
     }
-    return [[item children] count];
+    return [[(AWHeading *)item children] count];
 }
 
 - (BOOL)outlineView:(NSOutlineView *)view isItemExpandable:(id)item
 {
-    return [[item children] count] > 0;
+    return [[(AWHeading *)item children] count] > 0;
 }
 
-- (id)outlineView:(NSOutlineView *)view child:(int)index ofItem:(id)item
+- (id)outlineView:(NSOutlineView *)view child:(NSInteger)index ofItem:(id)item
 {
     if (item == nil) {
         return [rootHeadings objectAtIndex:index];
     }
-    return [[item children] objectAtIndex:index];
+    return [[(AWHeading *)item children] objectAtIndex:index];
 }
 
 - (id)outlineView:(NSOutlineView *)view objectValueForTableColumn:(NSTableColumn *)column byItem:(id)item

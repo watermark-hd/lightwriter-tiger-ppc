@@ -59,9 +59,9 @@
 {
     NSMutableArray *result = [NSMutableArray array];
     unsigned int length = [text length];
-    unsigned int lineStart = 0;
-    unsigned int lineEnd = 0;
-    unsigned int contentsEnd = 0;
+    NSUInteger lineStart = 0;
+    NSUInteger lineEnd = 0;
+    NSUInteger contentsEnd = 0;
 
     // 1 行ずつ調べる。見出しかどうかは行頭の文字だけで決まるので、
     // 見出しでない行は 1 文字見るだけで次へ進む（速さのため）。

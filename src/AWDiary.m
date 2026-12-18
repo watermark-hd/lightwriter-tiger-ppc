@@ -138,8 +138,8 @@ static NSString *AWWeekdayName(NSCalendarDate *date)
 // 日の場所（日記フォルダ/2026-11/2026-11-30.txt）
 + (NSString *)dayFileForDate:(NSCalendarDate *)date
 {
-    NSString *month = [NSString stringWithFormat:@"%04d-%02d", [date yearOfCommonEra], [date monthOfYear]];
-    NSString *name = [NSString stringWithFormat:@"%@-%02d.txt", month, [date dayOfMonth]];
+    NSString *month = [NSString stringWithFormat:@"%04d-%02d", (int)[date yearOfCommonEra], (int)[date monthOfYear]];
+    NSString *name = [NSString stringWithFormat:@"%@-%02d.txt", month, (int)[date dayOfMonth]];
     return [[[self folder] stringByAppendingPathComponent:month] stringByAppendingPathComponent:name];
 }
 
@@ -174,7 +174,8 @@ static NSString *AWWeekdayName(NSCalendarDate *date)
         }
     }
     if (head != nil) {
-        unsigned int lineStart, lineEnd, contentsEnd, titleStart;
+        NSUInteger lineStart, lineEnd, contentsEnd;   // getLineStart: に渡すので NSUInteger（64bit 対応）
+        unsigned int titleStart;   // 自前の関数が unsigned int * で受け取る
         [head getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(0, 0)];
         if ([AWOutlineParser headingLevelInString:head lineStart:0 contentsEnd:contentsEnd titleStart:&titleStart] > 0) {
             label = [head substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];

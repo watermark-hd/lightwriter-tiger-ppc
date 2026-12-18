@@ -137,7 +137,7 @@ static void AWAppendRTFSegments(NSMutableString *rtf, NSArray *segments, NSStrin
 
     // 段落を 1 行ずつ
     unsigned int length = [text length];
-    unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
+    NSUInteger lineStart = 0, lineEnd = 0, contentsEnd = 0;
     BOOL anything = NO;
     BOOL breakPending = NO;
     while (lineEnd < length) {

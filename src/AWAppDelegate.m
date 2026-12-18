@@ -198,6 +198,8 @@ static NSMenu *AWAddSubmenu(NSMenu *mainMenu, NSString *title)
     // ⌘⌥T は Tiger が「編集 ＞ 特殊文字…」に使うので避ける
     item = AWAddItem(viewMenu, "縦書きで読む", @selector(toggleVerticalReading:), @"t");
     [item setKeyEquivalentModifierMask:(NSCommandKeyMask | NSControlKeyMask)];
+    // 本文欄そのものを縦書きにして書く（Mac OS X 10.7 以降だけ。Tiger〜10.6 では灰色）
+    AWAddItem(viewMenu, "縦書きで書く", @selector(toggleVerticalLayout:), @"");
 
     // ---- 書式 ----（tag が見出しの階層。0 は見出しをやめる。処理は AWWindowController の setHeadingLevel:）
     NSMenu *formatMenu = AWAddSubmenu(mainMenu, AWStr("書式"));

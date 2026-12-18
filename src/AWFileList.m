@@ -70,14 +70,14 @@
 @end
 
 // 名前順の並べ方（大文字・小文字を区別せず、「第2章」が「第10章」より前に来るように数を数として比べる）
-static int AWCompareByName(id a, id b, void *context)
+static NSInteger AWCompareByName(id a, id b, void *context)
 {
     return [[a lastPathComponent] compare:[b lastPathComponent]
                                   options:(NSCaseInsensitiveSearch | NSNumericSearch)];
 }
 
 // 新しく書いた順（更新日の新しいものが上）。context は「場所 → 更新日」の辞書
-static int AWCompareByDate(id a, id b, void *context)
+static NSInteger AWCompareByDate(id a, id b, void *context)
 {
     NSDictionary *dates = (NSDictionary *)context;
     NSDate *da = [dates objectForKey:a];
@@ -182,8 +182,8 @@ static int AWCompareByDate(id a, id b, void *context)
     [tableView setAllowsEmptySelection:YES];
     [tableView setFocusRingType:NSFocusRingTypeNone];
     [tableView setBackgroundColor:[AWDocument outlineBackgroundColor]];
-    [tableView setDataSource:self];
-    [tableView setDelegate:self];
+    [tableView setDataSource:(id)self];
+    [tableView setDelegate:(id)self];
     [tableView setTarget:self];
     [tableView setAction:@selector(rowClicked:)];
 
@@ -347,12 +347,12 @@ static int AWCompareByDate(id a, id b, void *context)
 
 #pragma mark NSTableView の data source と delegate
 
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
     return (int)[paths count];
 }
 
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)column row:(int)row
+- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
     if (row < 0 || row >= (int)[paths count]) {
         return @"";
@@ -367,7 +367,7 @@ static int AWCompareByDate(id a, id b, void *context)
 
 // 今の原稿は太字。文字の色は見出し一覧と同じ（夜は生成り）
 - (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)cell
-   forTableColumn:(NSTableColumn *)column row:(int)row
+   forTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
     BOOL current = (row >= 0 && row < (int)[paths count]
                     && [[[paths objectAtIndex:row] stringByStandardizingPath] isEqualToString:currentPath]);

@@ -11,7 +11,7 @@ int main(int argc, const char *argv[])
     [NSApplication sharedApplication];
 
     AWAppDelegate *delegate = [[AWAppDelegate alloc] init];
-    [NSApp setDelegate:delegate];
+    [NSApp setDelegate:(id)delegate];
     [delegate buildMainMenu];   // メニューは起動完了より前に作る必要がある
 
     [NSApp run];

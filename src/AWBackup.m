@@ -211,7 +211,7 @@ static NSData *AWDataWithBOM(NSData *data)
         }
         [self pruneFolder:folder prefix:prefix suffix:@"" keep:AW_BACKUP_GENERATIONS];
     }
-    NSLog(@"[AW] diary backup: %.3f sec (%@, %u months)", AWNow() - start, copyName, [months count]);
+    NSLog(@"[AW] diary backup: %.3f sec (%@, %u months)", AWNow() - start, copyName, (unsigned int)[months count]);
 }
 
 @end

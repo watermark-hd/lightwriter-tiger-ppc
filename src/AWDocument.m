@@ -299,7 +299,7 @@ static NSColor *AWNavy(float shift)
 
     if (openStartTime > 0) {
         NSLog(@"[AW] open: %.3f sec (%u chars)",
-              AWNow() - openStartTime, [textStorage length]);
+              AWNow() - openStartTime, (unsigned int)[textStorage length]);
         openStartTime = 0;
     }
 

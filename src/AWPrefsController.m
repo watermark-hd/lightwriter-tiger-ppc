@@ -87,7 +87,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     }
 
     [window setTitle:AWStr("環境設定")];
-    [window setDelegate:self];
+    [window setDelegate:(id)self];
     [window center];
     NSView *content = [window contentView];
 

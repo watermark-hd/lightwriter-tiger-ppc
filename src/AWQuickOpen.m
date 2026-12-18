@@ -80,7 +80,7 @@
 
     // 名前を打つ欄（打つたびに候補を絞る。↑↓・Return・Esc は delegate で受け取る）
     searchField = [[[NSTextField alloc] initWithFrame:NSMakeRect(20, 232, 360, 22)] autorelease];
-    [searchField setDelegate:self];
+    [searchField setDelegate:(id)self];
     [content addSubview:searchField];
 
     NSScrollView *scrollView = [[[NSScrollView alloc] initWithFrame:NSMakeRect(20, 56, 360, 166)] autorelease];
@@ -101,7 +101,7 @@
     [tableView setRowHeight:18.0];
     [tableView setAllowsEmptySelection:YES];
     [tableView setAllowsMultipleSelection:NO];
-    [tableView setDataSource:self];
+    [tableView setDataSource:(id)self];
     [tableView setTarget:self];
     [tableView setDoubleAction:@selector(openClicked:)];
     [scrollView setDocumentView:tableView];
@@ -248,13 +248,13 @@
 
 #pragma mark NSTableView の data source
 
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
     return (int)[matches count];
 }
 
 // 名前（拡張子なし）。ほかのフォルダの原稿は「— フォルダ名」を灰色で添える
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)column row:(int)row
+- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
     if (row < 0 || row >= (int)[matches count]) {
         return @"";

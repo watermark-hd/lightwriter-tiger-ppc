@@ -130,7 +130,7 @@ NSString *AWCardColorName(int index)
     [[textView textContainer] setWidthTracksTextView:YES];
     [[textView textContainer] setContainerSize:NSMakeSize(150, FLT_MAX)];
     [textView setString:[card text]];
-    [textView setDelegate:self];
+    [textView setDelegate:(id)self];
     // 文字が変わったら（日本語の変換中の、まだ確定していない文字も含めて）知らせてもらう。
     // textDidChange: は確定したときにしか来ないので、変換中に長くなっても折り返しが追いつかなかった
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];   // 型をはっきり書く

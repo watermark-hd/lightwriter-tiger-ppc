@@ -281,7 +281,7 @@ static unsigned int AWSentenceEnd(NSString *s, unsigned int p, unsigned int para
     // 速度の確認用：打つたびに呼ばれるので、遅いときだけ記録に出す
     NSTimeInterval spent = [NSDate timeIntervalSinceReferenceDate] - start;
     if (spent > 0.02) {
-        NSLog(@"[AW] focus slow: %.3f sec (visible %u chars)", spent, visible.length);
+        NSLog(@"[AW] focus slow: %.3f sec (visible %u chars)", spent, (unsigned int)visible.length);
     }
 }
 

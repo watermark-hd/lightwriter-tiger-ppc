@@ -260,7 +260,7 @@ static BOOL AWVCharIn(unichar ch, const AWVCharSet *set)
     AWVCharSet small = AWVMakeCharSet(AWStr("ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ"));
 
     unsigned int length = [text length];
-    unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
+    NSUInteger lineStart = 0, lineEnd = 0, contentsEnd = 0;
     int col = 0;
     BOOL anything = NO;
     while (lineEnd < length) {

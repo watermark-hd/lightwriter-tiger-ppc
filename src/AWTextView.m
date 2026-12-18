@@ -1,6 +1,7 @@
 // AWTextView.m
 
 #import "AWTextView.h"
+#import "AWCommon.h"
 
 @interface AWTextView (Private)
 - (void)drawGridInRect:(NSRect)rect;
@@ -45,10 +46,39 @@
 // NSTextView が、字の量に合わせて自分の高さを決めるときに呼ぶ。下の余白の分だけ高くする
 - (void)setConstrainedFrameSize:(NSSize)desiredSize
 {
-    if (bottomPadding > 0) {
+    if (bottomPadding > 0 && !vertical) {
         desiredSize.height += bottomPadding;
     }
     [super setConstrainedFrameSize:desiredSize];
+}
+
+#pragma mark 縦書き（10.7 以降）
+
+// NSTextView の setLayoutOrientation: は 10.7 から。Tiger 用の部品（10.4 SDK）には宣言が無いので、
+// 「この命令があるか」を確かめてから、名前で呼ぶ（引数が数なので NSInvocation を使う）
++ (BOOL)canWriteVertically
+{
+    return [NSTextView instancesRespondToSelector:@selector(setLayoutOrientation:)];
+}
+
+- (void)setWritesVertically:(BOOL)flag
+{
+    if (flag == vertical || ![[self class] canWriteVertically]) {
+        return;
+    }
+    SEL selector = @selector(setLayoutOrientation:);
+    NSInteger orientation = flag ? 1 : 0;   // 1 が縦書き（NSTextLayoutOrientationVertical）、0 が横書き
+    NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:selector]];
+    [invocation setSelector:selector];
+    [invocation setArgument:&orientation atIndex:2];
+    [invocation invokeWithTarget:self];
+    vertical = flag;
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)writesVertically
+{
+    return vertical;
 }
 
 - (void)setThinText:(BOOL)flag

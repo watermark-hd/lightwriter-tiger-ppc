@@ -133,7 +133,7 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
     AWCharSet small = AWMakeCharSet(AWStr("ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ"));
 
     unsigned int length = [text length];
-    unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
+    NSUInteger lineStart = 0, lineEnd = 0, contentsEnd = 0;
     int page = 0, col = 0;
     BOOL anything = NO;
     BOOL breakPending = NO;
@@ -528,7 +528,7 @@ static float AWGridTop(void)
     return YES;
 }
 
-- (NSRect)rectForPage:(int)page
+- (NSRect)rectForPage:(NSInteger)page
 {
     return NSMakeRect(0, (page - 1) * AW_PAGE_H, AW_PAGE_W, AW_PAGE_H);
 }

@@ -1,6 +1,7 @@
 // AWRuby.m
 
 #import "AWRuby.h"
+#import "AWCommon.h"   // NSUInteger（Tiger の SDK には無いので AWCommon.h で決めている）
 
 #define AW_BAR          0xFF5C   // ｜（全角の縦線）
 #define AW_RUBY_OPEN    0x300A   // 《
@@ -17,7 +18,7 @@ static BOOL AWIsKanji(unichar c)
 }
 
 // from から先で ch が最初に出てくる位置（無ければ NSNotFound）
-static unsigned int AWFind(const unichar *chars, unsigned int length, unsigned int from, unichar ch)
+static NSUInteger AWFind(const unichar *chars, unsigned int length, unsigned int from, unichar ch)
 {
     unsigned int i;
     for (i = from; i < length; i++) {
@@ -55,7 +56,7 @@ static unsigned int AWFind(const unichar *chars, unsigned int length, unsigned i
     unsigned int i = 0;
     while (i < length) {
         unichar c = chars[i];
-        unsigned int baseStart = NSNotFound, open = NSNotFound;
+        NSUInteger baseStart = NSNotFound, open = NSNotFound;   // NSNotFound を入れるので NSUInteger（64bit 対応）
         if (c == AW_BAR) {
             // ｜親文字《ルビ》
             open = AWFind(chars, length, i + 1, AW_RUBY_OPEN);
@@ -73,7 +74,7 @@ static unsigned int AWFind(const unichar *chars, unsigned int length, unsigned i
                 open = i;
             }
         }
-        unsigned int close = (open != NSNotFound) ? AWFind(chars, length, open + 1, AW_RUBY_CLOSE) : NSNotFound;
+        NSUInteger close = (open != NSNotFound) ? AWFind(chars, length, open + 1, AW_RUBY_CLOSE) : NSNotFound;
         if (baseStart == NSNotFound || close == NSNotFound || close == open + 1) {
             i++;   // ルビの書き方ではない（《 だけ、》が無い、ルビが空）
             continue;

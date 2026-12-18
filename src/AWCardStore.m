@@ -65,7 +65,7 @@
             }
         }
     }
-    NSLog(@"[AW] cards: loaded %u cards", [cards count]);
+    NSLog(@"[AW] cards: loaded %u cards", (unsigned int)[cards count]);
     return YES;
 }
 

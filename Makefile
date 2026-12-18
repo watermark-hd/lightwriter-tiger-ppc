@@ -131,3 +131,68 @@ zip: all
 	(printf '\357\273\277'; cat docs/ReadMe.txt) > build/zip/LightWriter-$(VERSION)/ReadMe.txt   # BOM つき（上と同じ理由）
 	ditto -c -k --keepParent build/zip/LightWriter-$(VERSION) $(ZIP)
 	@echo "できました：$(ZIP)"
+
+# ================================================================
+# 新しい Mac 用（2026-12-17）：64bit の Intel 版と Apple Silicon 版を 1 つにまとめたアプリ。
+# 動くのは macOS 10.13 High Sierra 以降（Apple Silicon は 11 以降）。
+# iBook ではなく、手元の新しい Mac（Xcode か Command Line Tools）で作る：
+#   make modern       … build/modern/LightWriter.app を作る
+#   make modern-run   … 作って起動
+#   make modern-zip   … 配布用の zip（build/LightWriter-版-macOS10.13+.zip）
+# 元のコードは Tiger 版と同じ。Tiger の 10.4 SDK に無い型の名前は AWCommon.h で決めている。
+# ================================================================
+M_CC      = xcrun clang
+M_ARCHS   = -arch x86_64 -arch arm64
+# -fno-objc-arc：retain／release を自分で書く今のコードのまま使う（ARC にはしない）
+M_CFLAGS  = $(M_ARCHS) -mmacosx-version-min=10.13 -fno-objc-arc -O2 -Wall -Wno-deprecated-declarations
+M_LDFLAGS = $(M_ARCHS) -mmacosx-version-min=10.13 -framework Cocoa -framework Carbon -framework IOKit
+M_DIR     = build/modern
+M_APPDIR  = $(M_DIR)/$(APP).app
+M_EXE     = $(M_APPDIR)/Contents/MacOS/$(APP)
+M_PLIST   = $(M_APPDIR)/Contents/Info.plist
+M_RES     = $(M_APPDIR)/Contents/Resources
+M_OBJS    = $(patsubst src/%.m,$(M_DIR)/obj/%.o,$(SRCS))
+M_ZIPNAME = LightWriter-$(VERSION)-macOS10.13+
+M_ZIP     = build/$(M_ZIPNAME).zip
+
+.PHONY: modern modern-run modern-zip
+
+modern: $(M_EXE) $(M_PLIST)
+	@mkdir -p $(M_RES)/Japanese.lproj $(M_RES)/English.lproj
+	printf '/* 日本語はプログラムの文字列をそのまま使う */\n' | iconv -f UTF-8 -t UTF-16 > $(M_RES)/Japanese.lproj/Localizable.strings
+	iconv -f UTF-8 -t UTF-16 resources/English.strings > $(M_RES)/English.lproj/Localizable.strings
+	iconv -f UTF-8 -t UTF-16 resources/Japanese-InfoPlist.strings > $(M_RES)/Japanese.lproj/InfoPlist.strings
+	iconv -f UTF-8 -t UTF-16 resources/English-InfoPlist.strings > $(M_RES)/English.lproj/InfoPlist.strings
+	cp resources/LightWriter.icns $(M_RES)/
+	printf 'APPL????' > $(M_APPDIR)/Contents/PkgInfo
+	# 簡易な署名（Apple Silicon の Mac は、署名の無いアプリを動かせない）
+	codesign --force --deep --sign - $(M_APPDIR)
+	@echo "できました：$(M_APPDIR)"
+
+$(M_EXE): $(M_OBJS)
+	@mkdir -p $(dir $@)
+	$(M_CC) $(M_LDFLAGS) -o $@ $(M_OBJS)
+
+$(M_DIR)/obj/%.o: src/%.m $(HEADERS)
+	@mkdir -p $(M_DIR)/obj
+	$(M_CC) $(M_CFLAGS) -c $< -o $@
+
+# Info.plist は Tiger 版と同じものに、新しい Mac 用の設定を 3 つ足す：
+#   動く OS は 10.13 以降／Retina の画面できれいに描く／ダークモードにつられず、いつもの明るい見た目にする
+$(M_PLIST): Info.plist
+	@mkdir -p $(dir $@)
+	cp Info.plist $@
+	plutil -replace LSMinimumSystemVersion -string 10.13 $@
+	plutil -replace NSHighResolutionCapable -bool YES $@
+	plutil -replace NSRequiresAquaSystemAppearance -bool YES $@
+
+modern-run: modern
+	open $(M_APPDIR)
+
+modern-zip: modern
+	rm -rf $(M_DIR)/zip $(M_ZIP)
+	mkdir -p $(M_DIR)/zip/$(M_ZIPNAME)
+	cp -R $(M_APPDIR) $(M_DIR)/zip/$(M_ZIPNAME)/
+	(printf '\357\273\277'; cat docs/ReadMe.txt) > $(M_DIR)/zip/$(M_ZIPNAME)/ReadMe.txt
+	ditto -c -k --keepParent $(M_DIR)/zip/$(M_ZIPNAME) $(M_ZIP)
+	@echo "できました：$(M_ZIP)"

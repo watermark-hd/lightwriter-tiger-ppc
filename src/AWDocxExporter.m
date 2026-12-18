@@ -206,7 +206,7 @@ static void AWAppendParagraph(NSMutableString *xml, NSArray *segments, NSString 
         "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>"];
 
     unsigned int length = [text length];
-    unsigned int lineStart = 0, lineEnd = 0, contentsEnd = 0;
+    NSUInteger lineStart = 0, lineEnd = 0, contentsEnd = 0;
     BOOL anything = NO;          // ここまでに何か書いたか（最初のページの前で改ページしないため）
     BOOL breakPending = NO;      // 見出しを書かないときの改ページを、次の段落に持ち越す
     while (lineEnd < length) {
