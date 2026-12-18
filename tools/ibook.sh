@@ -8,7 +8,7 @@
 #   tools/ibook.sh clean      … iBook 側のビルド結果を消す
 
 HOST=ibook
-REMOTE_DIR=developer/PPC_edit
+REMOTE_DIR=developer/LightWriter
 cd "$(dirname "$0")/.." || exit 1
 
 # build フォルダ・Mac の隠しファイル・git の記録（.git）は送らない。

@@ -356,7 +356,7 @@ Tiger 標準の perl で、10 万字程度・見出し 100 個程度の日本語
 ## 7. ファイル構成
 
 ```
-PPC_edit/
+LightWriter/
   CLAUDE.md            ← このファイル
   Makefile
   Info.plist
