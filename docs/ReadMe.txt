@@ -1,14 +1,14 @@
-LightWriter 0.6.1
+LightWriter 0.7
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
 左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
 
 ■ 動く環境（お使いの Mac に合わせて、2 つのうちどちらかをお選びください。中身と版の番号は同じです）
-  ・LightWriter-0.6.1-MacOSX10.4-10.12
+  ・LightWriter-0.7-MacOSX10.4-10.12
       Mac OS X 10.4 Tiger 〜 macOS 10.12 Sierra の Mac 向け（PowerPC G4 / G5、Intel）。
       Core 2 Duo などの Intel Mac で 10.6 Snow Leopard・10.7 Lion を使っている方もこちらです。
-  ・LightWriter-0.6.1-macOS10.13+
+  ・LightWriter-0.7-macOS10.13+
       macOS 10.13 High Sierra 以降の Mac 向け（Intel、Apple Silicon）。最新の macOS でも動きます。
   ※ 10.4〜10.12 向けの版も 10.13 High Sierra・10.14 Mojave で動きますが、
     「32 ビットのアプリケーション」という注意が出ます。10.13 以降は macOS10.13+ の版をおすすめします。
@@ -53,6 +53,11 @@ LightWriter 0.6.1
     本文・見出し一覧・カード欄がすべて紺の地に生成りの文字になります。暗い部屋でも目が疲れにくい配色です。
   ・一覧の字の大きさ（環境設定の「一覧の字」）
     見出し一覧・原稿一覧・カードの字を 12〜16 ポイントから選べます。
+  ・見出しやファイル名の全文表示
+    長くて「…」で切れている見出し・原稿の名前は、マウスを置くと全文が出ます。
+  ・紙の重なり（環境設定。Mac OS X 10.10 Yosemite 以降）
+    ウインドウの右端に、重なった紙の絵が出ます。原稿が長くなると厚くなります。
+    消したいときは、環境設定の「紙の重なり」のチェックを外してください。
   ・スペルチェック（「編集」→「スペル」）
     英単語のつづりの間違いに赤い下線を引きます。日本語の表示では最初は切ってあり、
     「入力中にスペルチェック」で入れられます。
@@ -70,7 +75,7 @@ LightWriter 0.6.1
 
 ----------------------------------------------------------------
 
-LightWriter 0.6.1
+LightWriter 0.7
 ===============
 
 A lightweight long-form text editor for old and new Macs, from PowerPC to Apple Silicon.
@@ -78,9 +83,9 @@ Write reports, proposals, novels or a diary with an outline on the left,
 sticky-note cards in the middle, and your text on the right.
 
 - Requirements (choose one of the two downloads; same features, same version)
-  LightWriter-0.6.1-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
+  LightWriter-0.7-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
     (PowerPC G4/G5, Intel). Also for Core 2 Duo Macs on Snow Leopard or Lion.
-  LightWriter-0.6.1-macOS10.13+: macOS 10.13 High Sierra and later
+  LightWriter-0.7-macOS10.13+: macOS 10.13 High Sierra and later
     (Intel, Apple Silicon), including the latest macOS.
   The 10.4-10.12 version also runs on High Sierra and Mojave with a "32-bit app"
   notice, but on 10.13 or later the macOS10.13+ version is recommended.
@@ -125,6 +130,10 @@ sticky-note cards in the middle, and your text on the right.
   vertical lines; set 20, 30 or 40 characters per line in the View menu.
   List text size (Preferences > List Text): 12 to 16 points for the outline,
   file list and cards.
+  Long headings and file names: when one is cut off with "...", rest the pointer on it
+  to see the full text.
+  Page Edges (Preferences, OS X 10.10 Yosemite or later): stacked pages drawn along the
+  right edge of the window, thicker as your document grows. Uncheck it to hide them.
 
 - Diary
   File > Open Diary, then choose a folder. One file per day

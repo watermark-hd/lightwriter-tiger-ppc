@@ -148,6 +148,9 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     [outlineView setHeaderView:nil];
     [outlineView setColumnAutoresizingStyle:NSTableViewUniformColumnAutoresizingStyle];
     [outlineView setIndentationPerLevel:12.0];
+    // 字下げに合わせて列の幅を勝手に広げさせない（広がると欄からはみ出し、長い見出しの「…」も見えなかった。2026-12-20）
+    [outlineView setAutoresizesOutlineColumn:NO];
+    AWUsePlainTableStyle(outlineView);
     [outlineView setAllowsMultipleSelection:NO];
     [outlineView setAllowsEmptySelection:YES];
     [outlineView setFocusRingType:NSFocusRingTypeNone];
@@ -427,6 +430,22 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
         return AWStr("（無題）");
     }
     return title;
+}
+
+// 長くて「…」で切れている見出しは、マウスを置くと全文を出す（2026-12-20。10.4 から使える仕組み）
+- (NSString *)outlineView:(NSOutlineView *)view toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
+              tableColumn:(NSTableColumn *)column item:(id)item mouseLocation:(NSPoint)mouseLocation
+{
+    NSString *title = [(AWHeading *)item title];
+    float size = [AWDocument paneFontSize];   // 描くときと同じフォント（第 1 階層は太字）
+    NSFont *font = ([(AWHeading *)item level] == 1) ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size];
+    return AWTitleIsCut(title, font, rect->size.width) ? title : nil;
+}
+
+// 10.6 以降が自動で出す「切れた字の続き」は使わない（上の全文と二重に出さないため）
+- (BOOL)outlineView:(NSOutlineView *)view shouldShowCellExpansionForTableColumn:(NSTableColumn *)column item:(id)item
+{
+    return NO;
 }
 
 // ダブルクリックしたときだけ書き換えられる（1 回のクリックはジャンプ）

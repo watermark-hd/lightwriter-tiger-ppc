@@ -41,6 +41,28 @@ static inline BOOL AWIsJapanese(void)
     return known == 1;
 }
 
+// 一覧の字が幅に入りきらず「…」で切れているか（マウスを置いたとき全文を出すかどうかを決める）
+static inline BOOL AWTitleIsCut(NSString *title, NSFont *font, float width)
+{
+    if ([title length] == 0 || font == nil) {
+        return NO;
+    }
+    NSDictionary *attributes = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+    return [title sizeWithAttributes:attributes].width > width - 4.0f;   // 字の欄は左右に 2 ポイントずつ余白がある
+}
+
+// 一覧を、左右の余白が少ない昔ながらの形にする（長い見出しを少しでも多く見せるため）。
+// 11.0 以降の macOS は一覧の左右に広い余白を付けるため。それより古い OS には設定が無いので何もしない
+static inline void AWUsePlainTableStyle(NSTableView *table)
+{
+    if ([table respondsToSelector:@selector(setStyle:)]) {
+        [table setValue:[NSNumber numberWithInt:4] forKey:@"style"];   // 4 が NSTableViewStylePlain
+        NSSize spacing = [table intercellSpacing];
+        spacing.width = 3.0;   // Tiger と同じ幅（11.0 以降は 17 もあり、その分だけ字が減る）
+        [table setIntercellSpacing:spacing];
+    }
+}
+
 // 時間計測用（秒）。速度テストの NSLog で使う
 #define AWNow() ([NSDate timeIntervalSinceReferenceDate])
 

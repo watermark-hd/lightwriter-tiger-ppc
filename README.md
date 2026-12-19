@@ -52,8 +52,8 @@ No Xcode project or nib files; the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make zip           # build/LightWriter-0.6.1-MacOSX10.4-10.12.zip (on Tiger)
-make modern-zip    # build/LightWriter-0.6.1-macOS10.13+.zip (on a recent Mac)
+make zip           # build/LightWriter-0.7-MacOSX10.4-10.12.zip (on Tiger)
+make modern-zip    # build/LightWriter-0.7-macOS10.13+.zip (on a recent Mac)
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).

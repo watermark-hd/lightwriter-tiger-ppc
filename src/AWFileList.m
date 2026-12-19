@@ -184,6 +184,7 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
     [tableView setBackgroundColor:[AWDocument outlineBackgroundColor]];
     [tableView setDataSource:(id)self];
     [tableView setDelegate:(id)self];
+    AWUsePlainTableStyle(tableView);
     [tableView setTarget:self];
     [tableView setAction:@selector(rowClicked:)];
 
@@ -367,6 +368,19 @@ static NSInteger AWCompareByDate(id a, id b, void *context)
         return [path lastPathComponent];   // 第1章.txt と 第1章.md
     }
     return title;
+}
+
+// 長くて「…」で切れている名前は、マウスを置くと全部出す（見出し一覧と同じ。2026-12-20）
+- (NSString *)tableView:(NSTableView *)aTableView toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
+            tableColumn:(NSTableColumn *)column row:(NSInteger)row mouseLocation:(NSPoint)mouseLocation
+{
+    NSString *title = [self tableView:aTableView objectValueForTableColumn:column row:row];
+    return AWTitleIsCut(title, [cell font], rect->size.width) ? title : nil;
+}
+
+- (BOOL)tableView:(NSTableView *)aTableView shouldShowCellExpansionForTableColumn:(NSTableColumn *)column row:(NSInteger)row
+{
+    return NO;   // 10.6 以降が自動で出すものと二重にしない
 }
 
 // 今の原稿は太字。文字の色は見出し一覧と同じ（夜は生成り）

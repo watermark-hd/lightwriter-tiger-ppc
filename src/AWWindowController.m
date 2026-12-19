@@ -681,6 +681,10 @@ static NSString *AWFormatNumber(unsigned int n)
     }
     [mainPane setFrame:NSMakeRect(x, 0, MAX(0, bounds.size.width - x), bounds.size.height)];
 
+    // 一覧の列を欄の幅にそろえる（開いた直後は列が欄より広く、長い名前の「…」が見えなかった。2026-12-20）
+    [(NSTableView *)[(NSScrollView *)headingList documentView] sizeLastColumnToFit];
+    [(NSTableView *)[(NSScrollView *)fileList documentView] sizeLastColumnToFit];
+
     [splitView setNeedsDisplay:YES];
 
     // 下の欄のボタンの「へこみ」を、欄が出ているかどうかにそろえる
