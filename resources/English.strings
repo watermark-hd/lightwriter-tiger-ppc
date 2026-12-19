@@ -249,6 +249,8 @@
 "作者：%@" = "By %@";
 "サポートはありませんが、ご意見・ご要望などがあれば Web サイトから投稿してください。" = "There is no support, but comments and requests are welcome through the website.";
 "一覧の字：" = "List Text:";
+"紙の重なり" = "Page Edges";
+"ウインドウの右端に、重なった紙を描く（原稿が長くなると厚くなる）" = "Draw stacked pages along the right edge of the window (thicker as your document grows)";
 "標準（12 pt）" = "Standard (12 pt)";
 "大きめ（13 pt）" = "Larger (13 pt)";
 "もっと大きく（14 pt）" = "Even Larger (14 pt)";

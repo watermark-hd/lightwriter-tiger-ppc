@@ -19,6 +19,7 @@
 #import "AWFileList.h"
 #import "AWQuickOpen.h"
 #import "AWFocusHighlighter.h"
+#import "AWFrameView.h"
 
 // 入力が止まってから見出し一覧を更新するまでの待ち時間（秒）
 #define AW_OUTLINE_DELAY   0.5
@@ -47,6 +48,22 @@ typedef struct {
 - (BOOL)mouseDownCanMoveWindow
 {
     return NO;
+}
+
+// 仕切りも枠と同じ色にそろえる（夜は紺に）。古い OS ではメタルの地のまま
+- (void)drawDividerInRect:(NSRect)rect
+{
+    if ([AWFrameView isSupported]) {
+        [[AWDocument frameColor] set];
+        NSRectFill(rect);
+        // つまむ所の目印の小さな丸
+        float size = 5.0f;
+        [[AWDocument frameLineColor] set];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMidX(rect) - size / 2, NSMidY(rect) - size / 2,
+                                                           size, size)] fill];
+        return;
+    }
+    [super drawDividerInRect:rect];
 }
 @end
 
@@ -127,6 +144,8 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)scrollLineOffsetToTop:(float)y;
 - (float)lineOffsetOfCharacter:(unsigned int)location;
 - (void)applyControlAppearance;
+- (void)layoutFrame;
+- (void)applyFrameAppearance;
 - (void)textPaneDidResize:(NSNotification *)notification;
 @end
 
@@ -233,6 +252,14 @@ static NSString *AWFormatNumber(unsigned int n)
     NSView *content = [[self window] contentView];
     NSRect bounds = [content bounds];
 
+    // 新しい macOS では、いちばん後ろに枠と「重なった紙」を描く部品を敷く
+    if ([AWFrameView isSupported]) {
+        frameView = [[AWFrameView alloc] initWithFrame:bounds];
+        [frameView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+        [content addSubview:frameView];
+        [frameView release];   // content が持つ
+    }
+
     // 3 つの欄を並べる NSSplitView（下の欄の分だけ上にずらす）
     NSRect splitFrame = NSMakeRect(0, AW_STATUS_HEIGHT,
                                    bounds.size.width, bounds.size.height - AW_STATUS_HEIGHT);
@@ -324,6 +351,8 @@ static NSString *AWFormatNumber(unsigned int n)
     [content addSubview:statusField];
     [statusField release];
 
+    [self layoutFrame];
+    [self applyFrameAppearance];
     [self layoutPanes];
     [[self window] setInitialFirstResponder:textView];
 }
@@ -535,6 +564,64 @@ static NSString *AWFormatNumber(unsigned int n)
 }
 
 #pragma mark 欄の配置
+
+// 新しい macOS：枠の太さの分だけ 3 つの欄を内側に寄せる（環境設定で紙の重なりを変えたときも呼ぶ）
+- (void)layoutFrame
+{
+    if (frameView == nil) {
+        return;
+    }
+    BOOL sheets = [[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_PAGE_EDGES];
+    NSRect bounds = [[splitView superview] bounds];
+    float left = [AWFrameView leftMargin];
+    NSRect inner = NSMakeRect(left, AW_STATUS_HEIGHT,
+                              bounds.size.width - left - [AWFrameView rightMarginWithSheets:sheets],
+                              bounds.size.height - AW_STATUS_HEIGHT - 1.0f);   // 上の 1 ポイントは境目の線
+    if (!NSEqualRects(inner, [splitView frame])) {
+        layingOut = YES;   // 欄の幅が変わっても、使う人が決めた幅として覚えない
+        [splitView setFrame:inner];
+        layingOut = NO;
+        [self layoutPanes];
+    }
+    [frameView setPaperRect:inner showsSheets:sheets];
+}
+
+// 新しい macOS：タイトルバーを枠と同じ色にする。夜はウインドウ全体を暗い地用の見た目にする
+// （題名や下の欄のボタンの字が読めるように）。使う命令は 10.10 以降のものなので、あるか確かめて名前で呼ぶ
+- (void)applyFrameAppearance
+{
+    if (frameView == nil) {
+        return;
+    }
+    NSWindow *window = [self window];
+    if ([window respondsToSelector:@selector(setTitlebarAppearsTransparent:)]) {
+        [window setValue:[NSNumber numberWithBool:YES] forKey:@"titlebarAppearsTransparent"];
+    }
+    [window setBackgroundColor:[AWDocument frameColor]];
+    Class appearanceClass = NSClassFromString(@"NSAppearance");
+    if (appearanceClass != nil && [window respondsToSelector:@selector(setAppearance:)]) {
+        id appearance = nil;   // nil ならいつもの明るい見た目
+        id buttonAppearance = nil;   // nil ならウインドウと同じ
+        if ([AWDocument isNightPaper]) {
+            appearance = [appearanceClass performSelector:@selector(appearanceNamed:)
+                                               withObject:@"NSAppearanceNameDarkAqua"];   // 10.14 以降
+            if (appearance == nil) {
+                appearance = [appearanceClass performSelector:@selector(appearanceNamed:)
+                                                   withObject:@"NSAppearanceNameVibrantDark"];
+                // 10.13 までの暗い見た目では、押し込んだボタンが薄紫の地に白い字になって読めない
+                // （2026-12-19、High Sierra で確かめた）。下の欄のボタンだけ、いつもの青と白のボタンにする
+                buttonAppearance = [appearanceClass performSelector:@selector(appearanceNamed:)
+                                                         withObject:@"NSAppearanceNameAqua"];
+            }
+        }
+        [window performSelector:@selector(setAppearance:) withObject:appearance];
+        [outlineToggle performSelector:@selector(setAppearance:) withObject:buttonAppearance];
+        [cardToggle performSelector:@selector(setAppearance:) withObject:buttonAppearance];
+        [modeControl performSelector:@selector(setAppearance:) withObject:buttonAppearance];
+    }
+    [statusField setTextColor:[AWDocument frameTextColor]];
+    [frameView setNeedsDisplay:YES];
+}
 
 // 表示する欄を NSSplitView に並べ、それぞれの幅を決める
 - (void)layoutPanes
@@ -1632,6 +1719,9 @@ static NSString *AWHeadingMark(int level)
     [outlineController applyAppearance];
     [fileListController applyAppearance];
     [self applyControlAppearance];
+    [self layoutFrame];
+    [self applyFrameAppearance];
+    [self updateGoal];   // 目標の字の色も、地の色に合わせる
     [cardController applyAppearance];
     [splitView setNeedsDisplay:YES];
     [self applyFocusLayout];   // 集中モードの間は、その並べ方にし直す
@@ -1766,13 +1856,16 @@ static NSString *AWHeadingMark(int level)
     [goalBar setDoubleValue:MIN(100.0, percent)];
 
     NSString *text;
-    NSColor *color = [NSColor darkGrayColor];
+    BOOL darkFrame = (frameView != nil && [AWDocument isNightPaper]);   // 下の欄も紺のとき
+    NSColor *color = (frameView != nil) ? [AWDocument frameTextColor] : [NSColor darkGrayColor];
     if (type == 1 && (int)totalCount >= target) {
         text = [NSString stringWithFormat:AWStr("%@字　達成！"), AWFormatNumber(totalCount)];
-        color = [NSColor colorWithCalibratedRed:0.10 green:0.55 blue:0.15 alpha:1.0];   // 緑
+        color = darkFrame ? [NSColor colorWithCalibratedRed:0.50 green:0.85 blue:0.55 alpha:1.0]
+                          : [NSColor colorWithCalibratedRed:0.10 green:0.55 blue:0.15 alpha:1.0];   // 緑
     } else if (type == 2 && (int)totalCount > target) {
         text = [NSString stringWithFormat:AWStr("%@字 オーバー"), AWFormatNumber(totalCount - target)];
-        color = [NSColor colorWithCalibratedRed:0.80 green:0.10 blue:0.10 alpha:1.0];   // 赤
+        color = darkFrame ? [NSColor colorWithCalibratedRed:1.00 green:0.55 blue:0.50 alpha:1.0]
+                          : [NSColor colorWithCalibratedRed:0.80 green:0.10 blue:0.10 alpha:1.0];   // 赤
     } else {
         text = [NSString stringWithFormat:(type == 2) ? AWStr("%@ / %@字以内") : AWStr("%@ / %@字"),
                    AWFormatNumber(totalCount), AWFormatNumber(target)];
@@ -1901,6 +1994,7 @@ static NSString *AWHeadingMark(int level)
     } else {
         totalPages = MAX(1, (lines + AW_PAGE_WORDS - 1) / AW_PAGE_WORDS);
     }
+    [frameView setPageCount:totalPages];   // 長く書くほど、右端の紙が厚くなる
 }
 
 // 位置 location が何ページ目か（1 から）

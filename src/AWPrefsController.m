@@ -3,6 +3,7 @@
 #import "AWPrefsController.h"
 #import "AWDocument.h"
 #import "AWCommon.h"
+#import "AWFrameView.h"
 #import "AWBackup.h"
 
 // 選べる行間（ポイント）
@@ -153,6 +154,18 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [content addSubview:marginPopup];
     [marginPopup release];
 
+    // 右端の「重なった紙」（枠を自分で描く 10.10 以降だけ）
+    if ([AWFrameView isSupported]) {
+        pageEdgesCheck = [[NSButton alloc] initWithFrame:NSMakeRect(370, 238, 105, 18)];
+        [pageEdgesCheck setButtonType:NSSwitchButton];
+        [pageEdgesCheck setTitle:AWStr("紙の重なり")];
+        [pageEdgesCheck setToolTip:AWStr("ウインドウの右端に、重なった紙を描く（原稿が長くなると厚くなる）")];
+        [pageEdgesCheck setTarget:self];
+        [pageEdgesCheck setAction:@selector(appearanceChanged:)];
+        [content addSubview:pageEdgesCheck];
+        [pageEdgesCheck release];
+    }
+
     // 原稿用紙のマス目（本文の後ろに薄く敷く）
     [content addSubview:AWMakeLabel(NSMakeRect(15, 206, 75, 17), AWStr("罫線："), NSRightTextAlignment)];
     gridPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(92, 200, 170, 26) pullsDown:NO];
@@ -253,6 +266,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [paperPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_PAPER_COLOR]];
     [marginPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_TEXT_MARGIN]];
     [gridPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_GRID_LINES]];
+    [pageEdgesCheck setState:[[NSUserDefaults standardUserDefaults] boolForKey:AW_KEY_PAGE_EDGES] ? NSOnState : NSOffState];
     [paneFontPopup selectItemAtIndex:[[NSUserDefaults standardUserDefaults] integerForKey:AW_KEY_PANE_FONT]];
 
     // バックアップの保存先（ホームは「~」で短く出す）
@@ -339,6 +353,9 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [ud setInteger:[marginPopup indexOfSelectedItem] forKey:AW_KEY_TEXT_MARGIN];
     [ud setInteger:[gridPopup indexOfSelectedItem] forKey:AW_KEY_GRID_LINES];
     [ud setInteger:[paneFontPopup indexOfSelectedItem] forKey:AW_KEY_PANE_FONT];
+    if (pageEdgesCheck != nil) {
+        [ud setBool:([pageEdgesCheck state] == NSOnState) forKey:AW_KEY_PAGE_EDGES];
+    }
     [AWDocument appearanceDidChange];
     // 夜とふだんを切り替えたときだけ、文字の色も塗り直す（本文全体の書式を付け直すので、少し時間がかかる）
     if (wasNight != [AWDocument isNightPaper]) {
@@ -357,6 +374,7 @@ static NSTextField *AWMakeLabel(NSRect frame, NSString *text, NSTextAlignment al
     [ud removeObjectForKey:AW_KEY_TEXT_MARGIN];
     [ud removeObjectForKey:AW_KEY_GRID_LINES];
     [ud removeObjectForKey:AW_KEY_PANE_FONT];
+    [ud removeObjectForKey:AW_KEY_PAGE_EDGES];
     [AWDocument appearanceDidChange];
     [self apply];
     [self updateControls];

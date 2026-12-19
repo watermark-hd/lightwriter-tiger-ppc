@@ -18,10 +18,12 @@
 @class AWPaneHeader;
 @class AWQuickOpen;
 @class AWFocusHighlighter;
+@class AWFrameView;
 
 @interface AWWindowController : NSWindowController
 {
     NSSplitView *splitView;
+    AWFrameView *frameView;   // 10.10 以降の枠と重なった紙（古い OS では nil）
     NSView *outlinePane;      // 見出し一覧（隠すときに外すので retain しておく）
     NSView *cardPane;         // カード欄（中身は AWCardController が作る）
     NSView *textPane;         // 本文欄のスクロールビュー

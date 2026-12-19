@@ -23,6 +23,7 @@
     NSPopUpButton *marginPopup;   // 本文の余白（狭い・ふつう・広い）
     NSPopUpButton *gridPopup;     // 罫線（なし・原稿用紙の薄茶・薄緑）
     NSPopUpButton *paneFontPopup; // 一覧の文字の大きさ（標準・大きめ・もっと大きく・特大）
+    NSButton *pageEdgesCheck;     // 右端に重なった紙を描く（10.10 以降だけ。古い OS では nil）
     NSTextField *backupLabel;     // バックアップの保存先
     NSTextField *extraLabel;      // もう 1 か所の保存先
 }

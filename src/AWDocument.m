@@ -35,6 +35,7 @@ static NSDictionary *sTextAttributes = nil;
                                  [NSNumber numberWithInt:0], AW_KEY_GRID_LINES,
                                  // 10.6 以降の Mac は画面が細かく、12 ポイントでは小さく見えるので、最初は「大きめ」にする
                                  [NSNumber numberWithInt:(floor(NSAppKitVersionNumber) >= 1038) ? 1 : 0], AW_KEY_PANE_FONT,
+                                 [NSNumber numberWithBool:YES], AW_KEY_PAGE_EDGES,
                                  [NSNumber numberWithBool:!AWIsJapanese()], AW_KEY_SPELL_CHECK,
                                  [NSNumber numberWithInt:180], AW_KEY_BACKUP_INTERVAL,
                                  nil];
@@ -146,6 +147,23 @@ void AWEndThinText(BOOL began)
 {
     return [AWDocument isNightPaper] ? [NSColor colorWithCalibratedRed:0.70 green:0.70 blue:0.66 alpha:1.0]
                                      : [NSColor colorWithCalibratedWhite:0.25 alpha:1.0];
+}
+
+// 枠の色：ふだんは落ち着いた灰色、夜は紙より少し明るい紺（欄との境目がわかるように）
++ (NSColor *)frameColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(0.060f) : [NSColor colorWithCalibratedWhite:0.82 alpha:1.0];
+}
+
++ (NSColor *)frameLineColor
+{
+    return [AWDocument isNightPaper] ? AWNavy(0.170f) : [NSColor colorWithCalibratedWhite:0.60 alpha:1.0];
+}
+
++ (NSColor *)frameTextColor
+{
+    return [AWDocument isNightPaper] ? [NSColor colorWithCalibratedRed:0.78 green:0.77 blue:0.72 alpha:1.0]
+                                     : [NSColor darkGrayColor];
 }
 
 + (NSColor *)cardColorFor:(NSColor *)dayColor
