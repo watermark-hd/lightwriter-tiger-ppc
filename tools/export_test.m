@@ -11,11 +11,11 @@ int main(int argc, const char *argv[]) {
     for (i = 0; i < 3; i++) {
         NSString *msg = nil;
         NSString *out = [NSString stringWithFormat:@"%s/test%d.docx", argv[2], i];
-        BOOL ok = [AWDocxExporter exportText:text title:@"test" toPath:out layout:(AWExportLayout)i font:(AWExportFont)(i == 2 ? AWFontMS : AWFontHiragino) includeHeadings:YES chapterBreak:(i==1) fullWidth:YES ruby:YES error:&msg];
+        BOOL ok = [AWDocxExporter exportText:text title:@"test" toPath:out layout:(AWExportLayout)i font:(AWExportFont)(i == 2 ? AWFontMS : AWFontHiragino) includeHeadings:YES keepHeadings:nil chapterBreak:(i==1) fullWidth:YES ruby:YES error:&msg];
         printf("%d %s %s\n", i, ok ? "ok" : "NG", msg ? [msg UTF8String] : "");
         NSString *rtfOut = [NSString stringWithFormat:@"%s/test%d.rtf", argv[2], i];
         ok = [AWRtfExporter exportText:text toPath:rtfOut layout:(AWExportLayout)i font:(AWExportFont)(i == 2 ? AWFontMS : AWFontHiragino)
-                       includeHeadings:YES chapterBreak:(i==1) fullWidth:YES ruby:YES error:&msg];
+                       includeHeadings:YES keepHeadings:nil chapterBreak:(i==1) fullWidth:YES ruby:YES error:&msg];
         printf("%d rtf %s\n", i, ok ? "ok" : "NG");
     }
     [pool release];

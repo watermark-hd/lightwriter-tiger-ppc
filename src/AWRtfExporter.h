@@ -20,6 +20,7 @@
             layout:(AWExportLayout)layout
               font:(AWExportFont)font
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
          fullWidth:(BOOL)fullWidth
               ruby:(BOOL)ruby

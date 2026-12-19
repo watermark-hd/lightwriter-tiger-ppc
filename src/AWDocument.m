@@ -376,8 +376,8 @@ void AWEndThinText(BOOL began)
 - (void)writeCardsForURL:(NSURL *)url
 {
     NSString *path = [self cardsPathForURL:url];
-    // カードが 1 枚も無く、目標字数も無く、ファイルも無いなら、空のファイルは作らない
-    if ([cardStore count] == 0 && [cardStore targetType] == 0
+    // カードも目標字数も見出しの短い名前も無く、ファイルも無いなら、空のファイルは作らない
+    if ([cardStore count] == 0 && [cardStore targetType] == 0 && [[cardStore headingNames] count] == 0
         && ![[NSFileManager defaultManager] fileExistsAtPath:path]) {
         return;
     }
@@ -417,6 +417,15 @@ void AWEndThinText(BOOL began)
 {
     BOOL ok = [super saveToURL:absoluteURL ofType:typeName forSaveOperation:saveOperation error:outError];
     if (ok && saveOperation != NSAutosaveOperation) {
+        // 打ってすぐ保存したとき、カードと短い名前が古い見出しのまま保存されないようにする
+        NSArray *controllers = [self windowControllers];
+        unsigned int i;
+        for (i = 0; i < [controllers count]; i++) {
+            id controller = [controllers objectAtIndex:i];
+            if ([controller respondsToSelector:@selector(flushHeadings)]) {
+                [controller flushHeadings];
+            }
+        }
         [self writeCardsForURL:absoluteURL];
     }
     return ok;

@@ -62,6 +62,7 @@ typedef struct {
 
 // text を path に書き出す。うまくいかなければ NO を返し、message に日本語の理由を入れる。
 //   includeHeadings … 見出しの行も書き出す（NO なら見出しは目印として使うだけで、原稿には出さない）
+//   keepHeadings    … includeHeadings が NO でも本文として残す見出し行の位置（短い名前を付けた行。nil でもよい）
 //   chapterBreak    … 大見出しの前で改ページする
 //   fullWidth       … 縦書きのとき、半角の英数字を全角にする
 //   ruby            … 「漢字《かんじ》」「｜親文字《おやもじ》」をルビ（ふりがな）にする
@@ -71,6 +72,7 @@ typedef struct {
             layout:(AWExportLayout)layout
               font:(AWExportFont)font
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
          fullWidth:(BOOL)fullWidth
               ruby:(BOOL)ruby

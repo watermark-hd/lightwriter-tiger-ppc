@@ -7,6 +7,7 @@
 #import "AWHeading.h"
 #import "AWCardController.h"
 #import "AWCardStore.h"
+#import "AWCardLinker.h"
 #import "AWCommon.h"
 #import "AWPaneHeader.h"
 #import "AWDiary.h"
@@ -101,6 +102,8 @@ static NSString *AWFormatNumber(unsigned int n)
 - (void)saveLayoutDefaults;
 - (void)attachTextStorage;
 - (void)textStorageDidChange:(NSNotification *)notification;
+- (void)setShortName:(NSString *)name ofHeading:(AWHeading *)heading;
+- (NSIndexSet *)namedHeadingLocations;
 - (void)textAttributesDidChange:(NSNotification *)notification;
 - (void)appearanceDidChange:(NSNotification *)notification;
 - (void)outlineTimerFired:(NSTimer *)timer;
@@ -211,6 +214,7 @@ static NSString *AWFormatNumber(unsigned int n)
     [outlineTimer release];
     [outlineController detach];
     [outlineController release];
+    [namesStore release];
     [diaryHeadings release];
     [cardController detach];
     [cardController release];
@@ -1106,34 +1110,81 @@ static NSString *AWHeadingMark(int level)
     [self applyHeadingStyleInRange:[storage editedRange]];
 }
 
-#pragma mark 見出しの名前の書き換え（見出し一覧のダブルクリック）
+#pragma mark 見出しの短い名前（見出し一覧のダブルクリック）
 
+// 一覧で名前が書き換えられた。一覧に出す名前だけを変え、本文は変えない（2026-12-20。0.7 までは本文も変えていた）
 - (void)outlineController:(AWOutlineController *)controller
             renameHeading:(AWHeading *)heading
                        to:(NSString *)newTitle
 {
-    NSString *title = [newTitle stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if ([title length] == 0 || [title isEqualToString:[heading title]]) {
-        return;   // 空にした・変わっていないときは何もしない
+    NSString *name = [newTitle stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([name length] == 0 || [name isEqualToString:[heading title]]) {
+        name = nil;   // 空にした・本文の見出しと同じなら、短い名前を外す
     }
+    if ([[heading title] length] == 0 && [name isEqualToString:AWStr("（無題）")]) {
+        name = nil;   // 文字の無い見出しの「（無題）」をそのまま確定しただけ
+    }
+    [self setShortName:name ofHeading:heading];
+}
 
-    unsigned int location = [heading location];
-
-    // 本文の見出し行の、記号より後ろを書き換える
-    NSString *text = [[textView textStorage] string];
-    if (location >= [text length]) {
+- (void)setShortName:(NSString *)name ofHeading:(AWHeading *)heading
+{
+    NSString *old = [heading shortName];
+    if (old == name || [old isEqualToString:name]) {
         return;
     }
-    NSUInteger lineStart, lineEnd, contentsEnd;   // getLineStart: に渡すので NSUInteger（64bit 対応）
-    unsigned int titleStart;   // 自前の関数が unsigned int * で受け取る
-    [text getLineStart:&lineStart end:&lineEnd contentsEnd:&contentsEnd forRange:NSMakeRange(location, 0)];
-    if ([AWOutlineParser headingLevelInString:text lineStart:lineStart
-                                  contentsEnd:contentsEnd titleStart:&titleStart] == 0) {
-        return;   // 見出しではなくなっている
+    // ⌘Z で前の名前に戻せるようにする（見出しは作り直されることがあるので、経路と番号で覚える）
+    NSUndoManager *undo = [[self document] undoManager];
+    NSMutableDictionary *back = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                                    [heading path], @"path",
+                                    [NSNumber numberWithInt:[heading pathIndex]], @"index", nil];
+    if (old != nil) {
+        [back setObject:old forKey:@"name"];
     }
-    [self replaceTextInRange:NSMakeRange(titleStart, contentsEnd - titleStart) withString:title];
-    [[[self document] undoManager] setActionName:AWStr("見出しの名前の変更")];
-    [self updateHeadings];   // 結びついたカードの付け替えも、この中で自動で行われる
+    [undo registerUndoWithTarget:self selector:@selector(undoShortName:) object:back];
+    [undo setActionName:AWStr("見出しの名前の変更")];
+
+    [outlineController setShortName:name ofHeading:heading];
+    AWDocument *document = [self document];
+    [[document cardStore] setHeadingNames:[outlineController headingNameEntries]];
+    [document cardsDidChange];        // .cards にすぐ保存する（まだ保存していない原稿は、保存するときに）
+    [cardController refreshLinks];    // カードの結びつき先の名前も変える
+}
+
+- (void)undoShortName:(NSDictionary *)back
+{
+    [self flushHeadings];
+    NSArray *headings = [outlineController headings];
+    int index = [AWCardLinker indexOfHeadingWithPath:[back objectForKey:@"path"]
+                                               index:[[back objectForKey:@"index"] intValue] inHeadings:headings];
+    if (index >= 0) {
+        [self setShortName:[back objectForKey:@"name"] ofHeading:[headings objectAtIndex:index]];
+    }
+}
+
+// 本文が変わってから一覧の更新を待っている間なら、待たずに更新する
+- (void)flushHeadings
+{
+    if (outlineTimer != nil) {
+        NSTimer *timer = [[outlineTimer retain] autorelease];   // 動かしている途中で消えないように
+        [timer fire];   // 1 回だけのタイマーなので、これで終わる
+    }
+}
+
+// 短い名前を付けた見出し行の位置（「見出しも書き出す」を外しても、本文として書き出す行）
+- (NSIndexSet *)namedHeadingLocations
+{
+    [self flushHeadings];
+    NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
+    NSArray *headings = [outlineController headings];
+    unsigned int i;
+    for (i = 0; i < [headings count]; i++) {
+        AWHeading *heading = [headings objectAtIndex:i];   // 型をはっきり書く
+        if ([heading shortName] != nil && [[heading title] length] > 0) {   // 「■」だけの行は、残しても空の段落になるだけ
+            [set addIndex:[heading location]];
+        }
+    }
+    return set;
 }
 
 
@@ -1194,7 +1245,7 @@ static NSString *AWHeadingMark(int level)
                          [NSString stringWithFormat:AWStr("%@（原稿用紙プレビュー）.pdf"), title]];
     NSString *message = nil;
     if (![AWGenkoView exportText:chapter title:title toPath:path
-                 includeHeadings:YES chapterBreak:NO ruby:YES pages:NULL error:&message]) {
+                 includeHeadings:YES keepHeadings:nil chapterBreak:NO ruby:YES pages:NULL error:&message]) {
         NSBeginAlertSheet(AWStr("プレビューを作れませんでした"), @"OK", nil, nil, [self window],
                           nil, NULL, NULL, NULL, @"%@", (message != nil) ? message : @"");
         return;
@@ -1320,12 +1371,14 @@ static NSString *AWHeadingMark(int level)
     NSString *path = [panel filename];
     NSString *message = nil;
     NSString *title = [[[self document] displayName] stringByDeletingPathExtension];
+    NSIndexSet *named = [self namedHeadingLocations];
     BOOL ok;
     if (exportFormat == 2) {
         ok = [AWGenkoView exportText:[[textView textStorage] string]
                                title:title
                               toPath:path
                      includeHeadings:headings
+                        keepHeadings:named
                         chapterBreak:chapterBreak
                                 ruby:ruby
                                pages:NULL
@@ -1336,6 +1389,7 @@ static NSString *AWHeadingMark(int level)
                                 layout:(AWExportLayout)layout
                                   font:(AWExportFont)font
                        includeHeadings:headings
+                          keepHeadings:named
                           chapterBreak:chapterBreak
                              fullWidth:fullWidth
                                   ruby:ruby
@@ -1347,6 +1401,7 @@ static NSString *AWHeadingMark(int level)
                                  layout:(AWExportLayout)layout
                                    font:(AWExportFont)font
                         includeHeadings:headings
+                           keepHeadings:named
                            chapterBreak:chapterBreak
                               fullWidth:fullWidth
                                    ruby:ruby
@@ -1771,6 +1826,14 @@ static NSString *AWHeadingMark(int level)
     NSTimeInterval parsed = AWNow();
     // 作り直す前の見出し（名前が変わった見出しを見つけて、カードを付け替えるため）
     NSArray *previous = diaryMode ? nil : [[[outlineController headings] retain] autorelease];
+    // 原稿を開いた・「保存した状態に戻す」をしたあとの最初の更新では、.cards の短い名前を見出しに付ける
+    AWCardStore *store = [(AWDocument *)[self document] cardStore];
+    BOOL loadNames = !diaryMode && store != namesStore;
+    if (loadNames) {
+        [namesStore release];
+        namesStore = [store retain];
+        [outlineController loadHeadingNames:[store headingNames]];
+    }
     // 日記では、本文の見出しの代わりに日記の目次（月と日）を一覧へ出す
     [outlineController setHeadings:(diaryMode ? diaryHeadings : headings)];
     NSTimeInterval shown = AWNow();
@@ -1787,6 +1850,14 @@ static NSString *AWHeadingMark(int level)
         [outlineController selectHeadingAtLocation:[textView selectedRange].location];
         // 本文で見出しの名前を打ち直したら、結びついたカードを新しい名前に付け替える
         //（⌘Z で戻したときも、同じ仕組みで元の名前に付け替わる）
+        // 見出しの経路が変わったら、短い名前の保存の中身も合わせる。本文が未保存の間は、本文を保存するときに一緒に書く
+        NSArray *names = [outlineController headingNameEntries];
+        if ([names count] + [[store headingNames] count] > 0 && ![names isEqualToArray:[store headingNames]]) {
+            [store setHeadingNames:names];
+            if (!loadNames && ![[self document] isDocumentEdited]) {
+                [(AWDocument *)[self document] cardsDidChange];
+            }
+        }
         [cardController remapLinksFromHeadings:previous toHeadings:[outlineController headings]];
     }
     [self updateStatus];
@@ -2167,6 +2238,7 @@ static NSString *AWHeadingMark(int level)
     if ([notification object] != [self window]) {
         return;   // 集中モードのウインドウ（閉じずに隠すだけなので、ふつうは来ない）
     }
+    [[[self document] undoManager] removeAllActionsWithTarget:self];   // 短い名前の取り消しが、閉じた画面を呼ばないように
     [self exitFocusMode];
     [self exitVerticalReading];
     [[NSNotificationCenter defaultCenter] removeObserver:self];

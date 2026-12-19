@@ -298,6 +298,10 @@
 
     // 見出しの名前（経路の最後の部分）
     NSString *title = [[[card headingPath] componentsSeparatedByString:@"/"] lastObject];
+    int headingNumber = [AWCardLinker indexOfHeadingWithPath:[card headingPath] index:[card headingIndex] inHeadings:headings];
+    if (headingNumber >= 0) {
+        title = [[headings objectAtIndex:headingNumber] displayName];   // 短い名前があれば、一覧と同じ名前で出す
+    }
     if ([title length] == 0) {
         title = AWStr("本文");
     }

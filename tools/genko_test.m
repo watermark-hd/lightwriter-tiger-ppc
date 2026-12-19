@@ -12,7 +12,7 @@ int main(int argc, const char *argv[])
     unsigned int pages = 0;
     NSString *message = nil;
     BOOL ok = [AWGenkoView exportText:text title:@"testdata" toPath:[NSString stringWithUTF8String:argv[2]]
-                      includeHeadings:YES chapterBreak:YES ruby:YES pages:&pages error:&message];
+                      includeHeadings:YES keepHeadings:nil chapterBreak:YES ruby:YES pages:&pages error:&message];
     printf("%s %u pages %s\n", ok ? "ok" : "NG", pages, message ? [message UTF8String] : "");
     [pool release];
     return ok ? 0 : 1;

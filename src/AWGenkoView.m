@@ -60,7 +60,7 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
 }
 
 @interface AWGenkoView (Private)
-- (void)layoutText:(NSString *)text includeHeadings:(BOOL)includeHeadings chapterBreak:(BOOL)chapterBreak ruby:(BOOL)ruby;
+- (void)layoutText:(NSString *)text includeHeadings:(BOOL)includeHeadings keepHeadings:(NSIndexSet *)keepHeadings chapterBreak:(BOOL)chapterBreak ruby:(BOOL)ruby;
 - (void)drawPage:(unsigned int)page atY:(float)top;
 @end
 
@@ -69,6 +69,7 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
 - (id)initWithText:(NSString *)text
              title:(NSString *)aTitle
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
               ruby:(BOOL)ruby
 {
@@ -94,7 +95,7 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
     cells = [[NSMutableData alloc] init];
     pageStarts = [[NSMutableArray alloc] init];
     rubies = [[NSMutableArray alloc] init];
-    [self layoutText:text includeHeadings:includeHeadings chapterBreak:chapterBreak ruby:ruby];
+    [self layoutText:text includeHeadings:includeHeadings keepHeadings:keepHeadings chapterBreak:chapterBreak ruby:ruby];
     [self setFrameSize:NSMakeSize(AW_PAGE_W, AW_PAGE_H * MAX(1, pageCount))];
     return self;
 }
@@ -122,7 +123,7 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
 
 #pragma mark 文字をマスに並べる
 
-- (void)layoutText:(NSString *)text includeHeadings:(BOOL)includeHeadings chapterBreak:(BOOL)chapterBreak ruby:(BOOL)ruby
+- (void)layoutText:(NSString *)text includeHeadings:(BOOL)includeHeadings keepHeadings:(NSIndexSet *)keepHeadings chapterBreak:(BOOL)chapterBreak ruby:(BOOL)ruby
 {
     // 行の頭に来てはいけない字（前の行の下にぶら下げる）と、行の終わりに来てはいけない字
     AWCharSet hanging = AWMakeCharSet(AWStr("、。，．」』）〕］｝〉》】"));
@@ -151,11 +152,15 @@ static BOOL AWCharIn(unichar ch, const AWCharSet *set)
             BOOL pageBreak = chapterBreak && level == 1 && anything;
             if (!includeHeadings) {
                 breakPending = breakPending || pageBreak;
-                continue;
+                if (![keepHeadings containsIndex:lineStart]) {
+                    continue;
+                }
             }
             line = [text substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];
-            indent = 2 + level;   // 見出しは 3〜5 マス下げる
-            isHeading = YES;
+            if (includeHeadings) {   // 短い名前を付けて残した行は、本文と同じに書く
+                indent = 2 + level;   // 見出しは 3〜5 マス下げる
+                isHeading = YES;
+            }
             breakPending = breakPending || pageBreak;
         } else {
             line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
@@ -537,6 +542,7 @@ static float AWGridTop(void)
              title:(NSString *)aTitle
             toPath:(NSString *)path
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
               ruby:(BOOL)ruby
              pages:(unsigned int *)pages
@@ -545,6 +551,7 @@ static float AWGridTop(void)
     NSTimeInterval start = AWNow();
     AWGenkoView *view = [[[AWGenkoView alloc] initWithText:text title:aTitle
                                            includeHeadings:includeHeadings
+                                              keepHeadings:keepHeadings
                                               chapterBreak:chapterBreak
                                                       ruby:ruby] autorelease];
     NSTimeInterval laidOut = AWNow();

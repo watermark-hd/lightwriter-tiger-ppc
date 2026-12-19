@@ -30,14 +30,14 @@ ENSTRINGS = $(APPDIR)/Contents/Resources/English.lproj/Localizable.strings
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
 JAINFO    = $(APPDIR)/Contents/Resources/Japanese.lproj/InfoPlist.strings
 ENINFO    = $(APPDIR)/Contents/Resources/English.lproj/InfoPlist.strings
-VERSION   = 0.7
+VERSION   = 0.8
 # 配布は 2 つ（2026-12-18）：この Tiger 版（10.4〜10.12 の人向け）と、新しい Mac 向け（make modern-zip、10.13 以降）
 ZIPNAME   = LightWriter-$(VERSION)-MacOSX10.4-10.12
 DMG       = build/$(ZIPNAME).dmg
 ZIP       = build/$(ZIPNAME).zip
 TESTDATA  = build/testdata.txt
 
-.PHONY: all run runtest testdata clean dist zip exporttest genkotest
+.PHONY: all run runtest testdata clean dist zip exporttest genkotest namestest modern-namestest
 
 all: $(EXE) $(PLIST) $(PKGINFO) $(LPROJ) $(ENSTRINGS) $(JAINFO) $(ENINFO) $(ICON)
 
@@ -108,6 +108,11 @@ genkotest: $(TESTDATA)
 	$(CC) $(CFLAGS) -Isrc -framework Cocoa -o build/genko_test tools/genko_test.m \
 		src/AWGenkoView.m src/AWDocxExporter.m src/AWRuby.m src/AWOutlineParser.m src/AWHeading.m
 	build/genko_test $(TESTDATA) $(CURDIR)/build/genko.pdf
+
+# 見出しの「短い名前」を画面なしで試す（iBook）
+namestest: $(OBJS)
+	$(CC) -arch ppc -isysroot $(SDK) -mmacosx-version-min=10.4 -Isrc $(filter-out -arch ppc i386,$(LDFLAGS)) -o build/names_test tools/names_test.m $(filter-out build/obj/main.o,$(OBJS))
+	build/names_test $(CURDIR)/build
 
 clean:
 	rm -rf build
@@ -198,3 +203,8 @@ modern-zip: modern
 	(printf '\357\273\277'; cat docs/ReadMe.txt) > $(M_DIR)/zip/$(M_ZIPNAME)/ReadMe.txt
 	ditto -c -k --keepParent $(M_DIR)/zip/$(M_ZIPNAME) $(M_ZIP)
 	@echo "できました：$(M_ZIP)"
+
+# 見出しの「短い名前」を画面なしで試す（手元の新しい Mac）
+modern-namestest: $(M_OBJS)
+	$(M_CC) $(M_LDFLAGS) -fno-objc-arc -w -Isrc -o $(M_DIR)/names_test tools/names_test.m $(filter-out $(M_DIR)/obj/main.o,$(M_OBJS))
+	$(M_DIR)/names_test $(CURDIR)/$(M_DIR)

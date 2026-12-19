@@ -19,6 +19,7 @@
 @class AWQuickOpen;
 @class AWFocusHighlighter;
 @class AWFrameView;
+@class AWCardStore;
 
 @interface AWWindowController : NSWindowController
 {
@@ -34,6 +35,7 @@
 
     AWOutlineController *outlineController;
     AWCardController *cardController;
+    AWCardStore *namesStore;  // 見出しの短い名前を読み込んだ相手（原稿を読み直すと新しくなるので、それで気づく）
     NSTimer *outlineTimer;    // 入力が止まってから見出しを更新するためのタイマー
 
     BOOL outlineVisible;
@@ -145,5 +147,8 @@
 
 // 日記で、このウインドウに別の日のファイルを出す（今の日は保存して閉じる）
 - (void)showDiaryFile:(NSString *)path;
+
+// 一覧の更新を待っている間なら、すぐ更新する（原稿を保存するとき、カードと短い名前を今の見出しに合わせるため）
+- (void)flushHeadings;
 
 @end

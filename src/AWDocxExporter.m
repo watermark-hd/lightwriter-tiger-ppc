@@ -193,7 +193,7 @@ static void AWAppendParagraph(NSMutableString *xml, NSArray *segments, NSString 
 
 // 本文の XML
 + (NSString *)documentXMLForText:(NSString *)text setup:(AWPageSetup)s
-                 includeHeadings:(BOOL)includeHeadings chapterBreak:(BOOL)chapterBreak
+                 includeHeadings:(BOOL)includeHeadings keepHeadings:(NSIndexSet *)keepHeadings chapterBreak:(BOOL)chapterBreak
                        fullWidth:(BOOL)fullWidth
                             ruby:(BOOL)ruby
 {
@@ -214,21 +214,28 @@ static void AWAppendParagraph(NSMutableString *xml, NSArray *segments, NSString 
         unsigned int titleStart = 0;
         int level = [AWOutlineParser headingLevelInString:text lineStart:lineStart
                                               contentsEnd:contentsEnd titleStart:&titleStart];
+        NSString *line = nil;
         if (level > 0) {
             BOOL pageBreak = chapterBreak && level == 1 && anything;
+            NSString *title = [text substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];
             if (!includeHeadings) {
                 breakPending = breakPending || pageBreak;   // 見出しは書かないが、章の区切りは残す
+                if (![keepHeadings containsIndex:lineStart]) {
+                    continue;
+                }
+                line = title;   // 短い名前を付けた行は、記号を外して本文として書く
+            } else {
+                AWAppendParagraph(xml, [self segmentsForLine:title ruby:ruby fullWidth:toFullWidth],
+                                  [NSString stringWithFormat:@"Heading%d", level], pageBreak || breakPending,
+                                  headingSizes[level - 1]);
+                breakPending = NO;
+                anything = YES;
                 continue;
             }
-            NSString *title = [text substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];
-            AWAppendParagraph(xml, [self segmentsForLine:title ruby:ruby fullWidth:toFullWidth],
-                              [NSString stringWithFormat:@"Heading%d", level], pageBreak || breakPending,
-                              headingSizes[level - 1]);
-            breakPending = NO;
-            anything = YES;
-            continue;
         }
-        NSString *line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        if (line == nil) {
+            line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        }
         if (!anything && [line length] == 0) {
             continue;   // 先頭の空行は書かない
         }
@@ -376,6 +383,7 @@ static void AWAppendParagraph(NSMutableString *xml, NSArray *segments, NSString 
             layout:(AWExportLayout)layout
               font:(AWExportFont)font
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
          fullWidth:(BOOL)fullWidth
               ruby:(BOOL)ruby
@@ -426,7 +434,7 @@ static void AWAppendParagraph(NSMutableString *xml, NSArray *segments, NSString 
     ok = ok && [self writeString:[self footerXML]
                           toPath:[work stringByAppendingPathComponent:@"word/footer1.xml"]];
     ok = ok && [self writeString:[self documentXMLForText:text setup:setup
-                                          includeHeadings:includeHeadings chapterBreak:chapterBreak
+                                          includeHeadings:includeHeadings keepHeadings:keepHeadings chapterBreak:chapterBreak
                                                 fullWidth:fullWidth
                                                      ruby:ruby]
                           toPath:[work stringByAppendingPathComponent:@"word/document.xml"]];

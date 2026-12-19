@@ -17,6 +17,8 @@ or grab a zip from [Releases](https://github.com/watermark-hd/lightwriter-tiger-
 
 - Plain UTF-8 `.txt` (and `.md`) documents. Lines starting with `#`, `##`, `###` are headings.
   本文はふつうのテキストファイル（.txt・.md）。`#` で始まる行が見出しになり、左の一覧から飛べます。
+- Short heading names: double-click a heading in the outline to rename it there only; the text does not change.
+  見出しの短い名前：一覧でダブルクリックすると、本文はそのままで、一覧に出す名前だけを変えられます。
 - File list: the other documents in the same folder, one click to switch; Open Quickly (Cmd-Shift-O).
   原稿一覧（同じフォルダの原稿をクリックで切り替え）と、名前を打って開く「原稿をすばやく開く」（⌘⇧O）。
 - Focus on the current sentence or paragraph, and typewriter scrolling.
@@ -52,8 +54,8 @@ No Xcode project or nib files; the whole UI is built in code.
 ```sh
 make        # build/LightWriter.app
 make run    # build and launch
-make zip           # build/LightWriter-0.7-MacOSX10.4-10.12.zip (on Tiger)
-make modern-zip    # build/LightWriter-0.7-macOS10.13+.zip (on a recent Mac)
+make zip           # build/LightWriter-0.8-MacOSX10.4-10.12.zip (on Tiger)
+make modern-zip    # build/LightWriter-0.8-macOS10.13+.zip (on a recent Mac)
 ```
 
 See [docs/ReadMe.txt](docs/ReadMe.txt) for the user guide (Japanese / English).

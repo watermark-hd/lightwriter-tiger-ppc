@@ -33,6 +33,7 @@
 - (id)initWithText:(NSString *)text
              title:(NSString *)aTitle
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
               ruby:(BOOL)ruby;
 
@@ -43,6 +44,7 @@
              title:(NSString *)aTitle
             toPath:(NSString *)path
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
               ruby:(BOOL)ruby
              pages:(unsigned int *)pages

@@ -1,14 +1,14 @@
-LightWriter 0.7
+LightWriter 0.8
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
 左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
 
 ■ 動く環境（お使いの Mac に合わせて、2 つのうちどちらかをお選びください。中身と版の番号は同じです）
-  ・LightWriter-0.7-MacOSX10.4-10.12
+  ・LightWriter-0.8-MacOSX10.4-10.12
       Mac OS X 10.4 Tiger 〜 macOS 10.12 Sierra の Mac 向け（PowerPC G4 / G5、Intel）。
       Core 2 Duo などの Intel Mac で 10.6 Snow Leopard・10.7 Lion を使っている方もこちらです。
-  ・LightWriter-0.7-macOS10.13+
+  ・LightWriter-0.8-macOS10.13+
       macOS 10.13 High Sierra 以降の Mac 向け（Intel、Apple Silicon）。最新の macOS でも動きます。
   ※ 10.4〜10.12 向けの版も 10.13 High Sierra・10.14 Mojave で動きますが、
     「32 ビットのアプリケーション」という注意が出ます。10.13 以降は macOS10.13+ の版をおすすめします。
@@ -53,6 +53,14 @@ LightWriter 0.7
     本文・見出し一覧・カード欄がすべて紺の地に生成りの文字になります。暗い部屋でも目が疲れにくい配色です。
   ・一覧の字の大きさ（環境設定の「一覧の字」）
     見出し一覧・原稿一覧・カードの字を 12〜16 ポイントから選べます。
+  ・見出しの短い名前
+    見出し一覧で見出しをダブルクリックすると、一覧に出す名前を自由に付けられます。
+    本文の見出しは変わらず、クリックで飛ぶ場所も同じです。長い見出しを短くしたいときに便利です。
+    名前を空にすると、本文の見出しの表示に戻ります。マウスを置くと、本文の見出しの全文が出ます。
+    名前は「原稿名.txt.cards」に保存されます。原稿を移すときは一緒に移してください。
+    （0.6.1 までの版では、本文の見出しも一緒に変わります。前の版で保存すると、付けた名前は消えます）
+    書き出しには、短い名前ではなく本文の見出しが出ます。「見出しも書き出す」を外したときも、
+    短い名前を付けた見出しの行は、本文の 1 行として残ります。
   ・見出しやファイル名の全文表示
     長くて「…」で切れている見出し・原稿の名前は、マウスを置くと全文が出ます。
   ・紙の重なり（環境設定。Mac OS X 10.10 Yosemite 以降）
@@ -75,7 +83,7 @@ LightWriter 0.7
 
 ----------------------------------------------------------------
 
-LightWriter 0.7
+LightWriter 0.8
 ===============
 
 A lightweight long-form text editor for old and new Macs, from PowerPC to Apple Silicon.
@@ -83,9 +91,9 @@ Write reports, proposals, novels or a diary with an outline on the left,
 sticky-note cards in the middle, and your text on the right.
 
 - Requirements (choose one of the two downloads; same features, same version)
-  LightWriter-0.7-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
+  LightWriter-0.8-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
     (PowerPC G4/G5, Intel). Also for Core 2 Duo Macs on Snow Leopard or Lion.
-  LightWriter-0.7-macOS10.13+: macOS 10.13 High Sierra and later
+  LightWriter-0.8-macOS10.13+: macOS 10.13 High Sierra and later
     (Intel, Apple Silicon), including the latest macOS.
   The 10.4-10.12 version also runs on High Sierra and Mojave with a "32-bit app"
   notice, but on 10.13 or later the macOS10.13+ version is recommended.
@@ -130,6 +138,12 @@ sticky-note cards in the middle, and your text on the right.
   vertical lines; set 20, 30 or 40 characters per line in the View menu.
   List text size (Preferences > List Text): 12 to 16 points for the outline,
   file list and cards.
+  Short heading names: double-click a heading in the outline to give it your own name.
+  Only the outline changes; the text and the place it jumps to stay the same. Clear the
+  name to go back to the heading itself. Rest the pointer on it to see the full heading.
+  Names are saved in "name.txt.cards"; saving with an older version removes them.
+  Exports use the heading from the text. With "Include headings" off, a heading that
+  has a short name is kept as an ordinary line of text.
   Long headings and file names: when one is cut off with "...", rest the pointer on it
   to see the full text.
   Page Edges (Preferences, OS X 10.10 Yosemite or later): stacked pages drawn along the

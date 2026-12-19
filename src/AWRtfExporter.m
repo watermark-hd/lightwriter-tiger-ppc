@@ -101,6 +101,7 @@ static void AWAppendRTFSegments(NSMutableString *rtf, NSArray *segments, NSStrin
             layout:(AWExportLayout)layout
               font:(AWExportFont)font
    includeHeadings:(BOOL)includeHeadings
+      keepHeadings:(NSIndexSet *)keepHeadings
       chapterBreak:(BOOL)chapterBreak
          fullWidth:(BOOL)fullWidth
               ruby:(BOOL)ruby
@@ -145,24 +146,31 @@ static void AWAppendRTFSegments(NSMutableString *rtf, NSArray *segments, NSStrin
         unsigned int titleStart = 0;
         int level = [AWOutlineParser headingLevelInString:text lineStart:lineStart
                                               contentsEnd:contentsEnd titleStart:&titleStart];
+        NSString *line = nil;
         if (level > 0) {
             BOOL pageBreak = chapterBreak && level == 1 && anything;
+            NSString *title = [text substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];
             if (!includeHeadings) {
-                breakPending = breakPending || pageBreak;
+                breakPending = breakPending || pageBreak;   // 見出しは書かないが、章の区切りは残す
+                if (![keepHeadings containsIndex:lineStart]) {
+                    continue;
+                }
+                line = title;   // 短い名前を付けた行は、記号を外して本文として書く
+            } else {
+                [rtf appendFormat:@"\\pard\\plain\\s%d\\keepn\\outlinelevel%d\\sb%d\\sa120%@\\f1\\fs%d\\b ",
+                    level, level - 1, (level == 1) ? 240 : 120,
+                    (pageBreak || breakPending) ? @"\\pagebb" : @"", sizes[level - 1]];
+                AWAppendRTFSegments(rtf, [AWDocxExporter segmentsForLine:title ruby:ruby fullWidth:toFullWidth],
+                                    bodyFont, sizes[level - 1]);
+                [rtf appendString:@"\\par\n"];
+                breakPending = NO;
+                anything = YES;
                 continue;
             }
-            NSString *title = [text substringWithRange:NSMakeRange(titleStart, contentsEnd - titleStart)];
-            [rtf appendFormat:@"\\pard\\plain\\s%d\\keepn\\outlinelevel%d\\sb%d\\sa120%@\\f1\\fs%d\\b ",
-                level, level - 1, (level == 1) ? 240 : 120,
-                (pageBreak || breakPending) ? @"\\pagebb" : @"", sizes[level - 1]];
-            AWAppendRTFSegments(rtf, [AWDocxExporter segmentsForLine:title ruby:ruby fullWidth:toFullWidth],
-                                bodyFont, sizes[level - 1]);
-            [rtf appendString:@"\\par\n"];
-            breakPending = NO;
-            anything = YES;
-            continue;
         }
-        NSString *line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        if (line == nil) {
+            line = [text substringWithRange:NSMakeRange(lineStart, contentsEnd - lineStart)];
+        }
         if (!anything && [line length] == 0) {
             continue;   // 先頭の空行は書かない
         }

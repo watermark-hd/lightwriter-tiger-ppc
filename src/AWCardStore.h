@@ -11,6 +11,7 @@
     BOOL loadFailed;   // ファイルが読めなかったら YES（そのときは上書き保存しない）
     int targetType;    // 目標字数の種類（0 なし、1 以上＝これだけは書く、2 以内＝これを超えない）
     int targetCount;   // 目標字数
+    NSArray *headingNames;   // 見出しの短い名前（辞書の配列。形は AWHeadingNames.h）
 }
 
 // ファイルから読む。ファイルが無いときはカード 0 枚で YES。
@@ -34,6 +35,9 @@
 - (int)targetType;
 - (int)targetCount;
 - (void)setTargetType:(int)type count:(int)count;
+// 見出しの短い名前（.cards ファイルに一緒に保存する）
+- (NSArray *)headingNames;
+- (void)setHeadingNames:(NSArray *)names;
 - (void)removeCard:(AWCard *)card;
 
 @end

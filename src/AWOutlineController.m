@@ -3,6 +3,7 @@
 #import "AWOutlineController.h"
 #import "AWOutlineParser.h"
 #import "AWHeading.h"
+#import "AWHeadingNames.h"
 #import "AWCommon.h"
 #import "AWDocument.h"
 
@@ -108,6 +109,7 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     self = [super init];
     if (self != nil) {
         collapsedPaths = [[NSMutableSet alloc] init];
+        names = [[AWHeadingNames alloc] init];
     }
     return self;
 }
@@ -118,6 +120,7 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     [localHeadings release];
     [rootHeadings release];
     [collapsedPaths release];
+    [names release];
     [super dealloc];
 }
 
@@ -177,6 +180,22 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     return localHeadings;
 }
 
+- (void)loadHeadingNames:(NSArray *)entries
+{
+    [names setEntries:entries];
+}
+
+- (NSArray *)headingNameEntries
+{
+    return [names entriesForHeadings:localHeadings];
+}
+
+- (void)setShortName:(NSString *)name ofHeading:(AWHeading *)heading
+{
+    [heading setShortName:name];
+    [outlineView setNeedsDisplay:YES];
+}
+
 - (void)addCollapsedPaths:(NSArray *)paths
 {
     [collapsedPaths addObjectsFromArray:paths];
@@ -220,6 +239,11 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
                 [oldHeading setLocation:[newHeading location]];
             }
             [self updateLocalHeadings];
+            if ([names isFresh]) {
+                // 「保存した状態に戻す」など、見出しは同じで名前だけ読み直した
+                [names applyToHeadings:localHeadings from:nil];
+                [outlineView setNeedsDisplay:YES];
+            }
             return;
         }
     }
@@ -232,7 +256,9 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     NSArray *oldRoots = rootHeadings;
     headings = [newHeadings retain];
     rootHeadings = [roots retain];
+    NSArray *oldLocal = [[localHeadings retain] autorelease];
     [self updateLocalHeadings];
+    [names applyToHeadings:localHeadings from:oldLocal];   // 短い名前を新しい見出しに引き継ぐ
 
     [outlineView reloadData];
     [self expandItemsIn:rootHeadings];
@@ -425,18 +451,21 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
 
 - (id)outlineView:(NSOutlineView *)view objectValueForTableColumn:(NSTableColumn *)column byItem:(id)item
 {
-    NSString *title = [item title];
+    NSString *title = [(AWHeading *)item displayName];
     if ([title length] == 0) {
         return AWStr("（無題）");
     }
     return title;
 }
 
-// 長くて「…」で切れている見出しは、マウスを置くと全文を出す（2026-12-20。10.4 から使える仕組み）
+// 長くて「…」で切れている見出しと、短い名前を付けた見出しは、マウスを置くと本文の見出しの全文を出す（2026-12-20。10.4 から使える仕組み）
 - (NSString *)outlineView:(NSOutlineView *)view toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
               tableColumn:(NSTableColumn *)column item:(id)item mouseLocation:(NSPoint)mouseLocation
 {
     NSString *title = [(AWHeading *)item title];
+    if ([(AWHeading *)item shortName] != nil) {
+        return title;
+    }
     float size = [AWDocument paneFontSize];   // 描くときと同じフォント（第 1 階層は太字）
     NSFont *font = ([(AWHeading *)item level] == 1) ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size];
     return AWTitleIsCut(title, font, rect->size.width) ? title : nil;
@@ -462,7 +491,7 @@ static NSImage *AWNightTriangle(NSSize size, BOOL open)
     if (![object isKindOfClass:[NSString class]]) {
         return;
     }
-    // 一覧が書き換えを終えてから本文を書き換える（書き換えの途中で一覧を作り直さないため）
+    // 一覧が書き換えを終えてから名前を付ける（書き換えの途中で一覧を作り直さないため）
     NSDictionary *request = [NSDictionary dictionaryWithObjectsAndKeys:
                                 item, @"heading", object, @"title", nil];
     [self performSelector:@selector(renameLater:) withObject:request afterDelay:0];

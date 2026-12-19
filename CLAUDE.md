@@ -222,6 +222,15 @@ PowerPC では答えがでたらめになる（0 にならない）。辞書か�
 - `｜親文字《おやもじ》` … 範囲を ｜ で指定
 - 本文中はこのまま表示する。PDF や Word に書き出すときにルビへ変換する。
 
+### 見出しの短い名前（2026-12-20、0.8）
+- 見出し一覧のダブルクリックで付ける名前は、**一覧の表示だけ**を変える。**本文は変えない**（0.7 までの試作では本文も変わった）。
+  空にすると本文の見出しに戻る。マウスを置くと本文の見出しの全文が出る。
+- `.cards` の root に `headingNames`（headingPath・headingIndex・title・name の辞書の配列）として保存する。version は 2 のまま
+  （古い版は読み飛ばすが、古い版で保存すると消える）。
+- 見出しを作り直すたびに AWHeadingNames が名前を引き継ぐ。消した見出しの名前はとっておき、同じ文字の見出しができたら付け直す。
+- 名前を付けたら .cards にすぐ保存する。本文を書き換えて経路が変わっただけのときは、本文が未保存の間は書かない。
+- 書き出しには使わない。「見出しも書き出す」を外したときは、名前を付けた見出しの行だけ本文として残す（keepHeadings:）。
+
 ### カード（付箋）ファイル
 カードは「見出しごとのメモ」ではなく、**原稿全体で常に表示しておく付箋**（必ず言及したいことの備忘録・アイディア）。
 例：「取引先には販路に対する利点を強調」「主人公がここでさらに落ち込む」。
@@ -370,6 +379,7 @@ LightWriter/
     AWOutlineController.h/.m← 見出し一覧（NSOutlineView）
     AWOutlineParser.h/.m   ← 見出し判定（独立クラス）
     AWHeading.h/.m         ← 見出し 1 個分のデータ
+    AWHeadingNames.h/.m    ← 見出しの短い名前を、本文が変わっても同じ見出しに引き継ぐ（独立クラス）
     AWCardController.h/.m  ← カード欄
     AWCardView.h/.m        ← カード 1 枚分の見た目
     AWCard.h/.m            ← カード 1 枚分のデータ
@@ -394,6 +404,7 @@ LightWriter/
   tools/
     make_testdata.pl       ← 速度テスト用の文章を作る
     export_test.m          ← Word・RTF 書き出しを画面なしで試す（iBook で make exporttest）
+    names_test.m           ← 見出しの短い名前を画面なしで試す（iBook で make namestest、手元で make modern-namestest）
     genko_test.m           ← 原稿用紙 PDF を画面なしで試す（iBook で make genkotest）
     make_icon.py / make_icns.py ← アイコンを描く／.icns にする（手元の新しい Mac で実行）
     ibook.sh               ← 手元の Mac から iBook に送ってビルド

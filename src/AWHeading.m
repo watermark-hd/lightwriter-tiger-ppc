@@ -21,6 +21,7 @@
     [children release];
     [path release];
     [filePath release];
+    [shortName release];
     [super dealloc];
 }
 
@@ -35,6 +36,24 @@
         [filePath release];
         filePath = [aPath copy];
     }
+}
+
+- (NSString *)shortName
+{
+    return shortName;
+}
+
+- (void)setShortName:(NSString *)aName
+{
+    if (aName != shortName) {
+        [shortName release];
+        shortName = [aName copy];
+    }
+}
+
+- (NSString *)displayName
+{
+    return (shortName != nil) ? shortName : title;
 }
 
 - (int)level

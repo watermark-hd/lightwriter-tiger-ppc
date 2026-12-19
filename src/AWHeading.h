@@ -12,6 +12,7 @@
     NSMutableArray *children; // 子の見出し
     NSString *path;           // 親からの経路（例：「第一章/背景」）。カードの結びつけにも使う
     int pathIndex;            // 同じ経路の見出しが複数あるとき、本文の先頭から何番目か（0 から）
+    NSString *shortName;      // 見出し一覧にだけ出す短い名前（付けていなければ nil。本文は変わらない）
     NSString *filePath;       // 日記で、ほかの月のファイルの見出しならそのファイル。今の本文の見出しなら nil
 }
 
@@ -33,6 +34,11 @@
 - (void)setPath:(NSString *)aPath;
 - (int)pathIndex;
 - (void)setPathIndex:(int)anIndex;
+
+// 短い名前（付けていなければ nil）。displayName は一覧に出す名前（短い名前か、無ければ本文の見出し）
+- (NSString *)shortName;
+- (void)setShortName:(NSString *)aName;
+- (NSString *)displayName;
 
 // 日記：ほかの月のファイルの見出しなら、そのファイルの場所（今の本文の見出しなら nil）
 - (NSString *)filePath;

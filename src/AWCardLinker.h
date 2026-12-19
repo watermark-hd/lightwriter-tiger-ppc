@@ -41,4 +41,7 @@ typedef enum {
           inText:(NSString *)text
         headings:(NSArray *)headings;
 
+// 経路が path で、同じ経路の index 番目の見出しが、headings の何番目か（無ければ -1）
++ (int)indexOfHeadingWithPath:(NSString *)path index:(int)pathIndex inHeadings:(NSArray *)headings;
+
 @end

@@ -23,6 +23,7 @@
 - (void)dealloc
 {
     [cards release];
+    [headingNames release];
     [super dealloc];
 }
 
@@ -32,6 +33,7 @@
     loadFailed = NO;
     targetType = 0;
     targetCount = 0;
+    [self setHeadingNames:nil];
 
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
         return YES;   // カードのファイルがまだ無いだけ
@@ -52,6 +54,23 @@
 
     targetType = [[root objectForKey:@"targetType"] intValue];     // 無ければ 0（目標なし）
     targetCount = [[root objectForKey:@"targetCount"] intValue];
+
+    // 見出しの短い名前（形の合わないものは読み飛ばす）
+    NSArray *names = [root objectForKey:@"headingNames"];
+    if ([names isKindOfClass:[NSArray class]]) {
+        NSMutableArray *good = [NSMutableArray array];
+        unsigned int n;
+        for (n = 0; n < [names count]; n++) {
+            NSDictionary *d = [names objectAtIndex:n];
+            if ([d isKindOfClass:[NSDictionary class]]
+                && [[d objectForKey:@"headingPath"] isKindOfClass:[NSString class]]
+                && [[d objectForKey:@"name"] isKindOfClass:[NSString class]]
+                && [[d objectForKey:@"name"] length] > 0) {
+                [good addObject:d];
+            }
+        }
+        [self setHeadingNames:good];
+    }
 
     NSArray *list = [root objectForKey:@"cards"];
     if ([list isKindOfClass:[NSArray class]]) {
@@ -91,6 +110,10 @@
         // 目標字数（古い版の LightWriter は知らない項目として読み飛ばす）
         [root setObject:[NSNumber numberWithInt:targetType] forKey:@"targetType"];
         [root setObject:[NSNumber numberWithInt:targetCount] forKey:@"targetCount"];
+    }
+    if ([headingNames count] > 0) {
+        // 見出しの短い名前（これも古い版は読み飛ばす）
+        [root setObject:headingNames forKey:@"headingNames"];
     }
     BOOL ok = [root writeToFile:path atomically:YES];
     if (!ok) {
@@ -154,6 +177,19 @@
 {
     targetType = type;
     targetCount = count;
+}
+
+- (NSArray *)headingNames
+{
+    return headingNames;
+}
+
+- (void)setHeadingNames:(NSArray *)names
+{
+    if (names != headingNames) {
+        [headingNames release];
+        headingNames = [names copy];
+    }
 }
 
 - (void)addCard:(AWCard *)card
