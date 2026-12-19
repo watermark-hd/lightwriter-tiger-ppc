@@ -121,7 +121,20 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
     [titleField setStringValue:title];
     [self addSubview:titleField];
     [titleField release];   // self が持つ
+
+    // 紙の色が変わったら、帯も描き直す。これが無いと、新しい macOS では次に何かを押すまで帯が前の色のままで、
+    // 夜用の白い字が明るい帯に埋もれて「見出し｜原稿」が読めなかった（2026-12-19、M2 の Mac で開発者が気づいた）
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];   // 型をはっきり書く
+    [center addObserver:self
+               selector:@selector(appearanceDidChange:)
+                   name:AWAppearanceDidChangeNotification
+                 object:nil];
     return self;
+}
+
+- (void)appearanceDidChange:(NSNotification *)notification
+{
+    [self setNeedsDisplay:YES];   // 字とボタンの色も drawRect: の中で付け直される
 }
 
 - (void)setTitle:(NSString *)title
@@ -175,6 +188,7 @@ static NSBezierPath *AWRoundedRectPath(NSRect r, float radius)
 
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [buttonColor release];
     [super dealloc];
 }
