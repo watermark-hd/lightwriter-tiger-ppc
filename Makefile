@@ -30,7 +30,7 @@ ENSTRINGS = $(APPDIR)/Contents/Resources/English.lproj/Localizable.strings
 ICON      = $(APPDIR)/Contents/Resources/LightWriter.icns
 JAINFO    = $(APPDIR)/Contents/Resources/Japanese.lproj/InfoPlist.strings
 ENINFO    = $(APPDIR)/Contents/Resources/English.lproj/InfoPlist.strings
-VERSION   = 0.6
+VERSION   = 0.6.1
 # 配布は 2 つ（2026-12-18）：この Tiger 版（10.4〜10.12 の人向け）と、新しい Mac 向け（make modern-zip、10.13 以降）
 ZIPNAME   = LightWriter-$(VERSION)-MacOSX10.4-10.12
 DMG       = build/$(ZIPNAME).dmg

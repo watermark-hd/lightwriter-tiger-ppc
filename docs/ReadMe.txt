@@ -1,14 +1,14 @@
-LightWriter 0.6
+LightWriter 0.6.1
 ================
 
 軽い長文エディタです。報告書・企画書・小説・日記などを、古い Mac でも快適に書けます。
 左に見出しの一覧、真ん中にカード（付箋）、右に本文を並べて書けます。
 
 ■ 動く環境（お使いの Mac に合わせて、2 つのうちどちらかをお選びください。中身と版の番号は同じです）
-  ・LightWriter-0.6-MacOSX10.4-10.12
+  ・LightWriter-0.6.1-MacOSX10.4-10.12
       Mac OS X 10.4 Tiger 〜 macOS 10.12 Sierra の Mac 向け（PowerPC G4 / G5、Intel）。
       Core 2 Duo などの Intel Mac で 10.6 Snow Leopard・10.7 Lion を使っている方もこちらです。
-  ・LightWriter-0.6-macOS10.13+
+  ・LightWriter-0.6.1-macOS10.13+
       macOS 10.13 High Sierra 以降の Mac 向け（Intel、Apple Silicon）。最新の macOS でも動きます。
   ※ 10.4〜10.12 向けの版も 10.13 High Sierra・10.14 Mojave で動きますが、
     「32 ビットのアプリケーション」という注意が出ます。10.13 以降は macOS10.13+ の版をおすすめします。
@@ -70,7 +70,7 @@ LightWriter 0.6
 
 ----------------------------------------------------------------
 
-LightWriter 0.6
+LightWriter 0.6.1
 ===============
 
 A lightweight long-form text editor for old and new Macs, from PowerPC to Apple Silicon.
@@ -78,9 +78,9 @@ Write reports, proposals, novels or a diary with an outline on the left,
 sticky-note cards in the middle, and your text on the right.
 
 - Requirements (choose one of the two downloads; same features, same version)
-  LightWriter-0.6-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
+  LightWriter-0.6.1-MacOSX10.4-10.12: Mac OS X 10.4 Tiger to macOS 10.12 Sierra
     (PowerPC G4/G5, Intel). Also for Core 2 Duo Macs on Snow Leopard or Lion.
-  LightWriter-0.6-macOS10.13+: macOS 10.13 High Sierra and later
+  LightWriter-0.6.1-macOS10.13+: macOS 10.13 High Sierra and later
     (Intel, Apple Silicon), including the latest macOS.
   The 10.4-10.12 version also runs on High Sierra and Mojave with a "32-bit app"
   notice, but on 10.13 or later the macOS10.13+ version is recommended.

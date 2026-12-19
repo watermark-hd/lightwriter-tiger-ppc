@@ -1555,6 +1555,10 @@ static NSString *AWHeadingMark(int level)
     [self applyHeadingStyleInRange:NSMakeRange(0, [storage length])];
     [storage endEditing];
 
+    // Tiger では、本文をつなぎ替えると「これから打つ字の書式」が消えるので、つないだあとで付け直す。
+    // 消えたままだと、新しい原稿に打った字に色と行間が付かず、夜の紺の上に黒い字で出る（2026-12-19、G4 で開発者が気づいた）
+    [textView setTypingAttributes:[AWDocument defaultTextAttributes]];
+
     NSLog(@"[AW] attach text view: %.3f sec", AWNow() - start);
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
